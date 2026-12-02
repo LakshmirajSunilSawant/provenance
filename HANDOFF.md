@@ -6,7 +6,7 @@ Last updated 2026-12-02. Read this first in the next session, then `README.md`.
 
 An implementation of the PRD "Provenance, Knowledge Conflict and Decay Detection" (kept outside the repository). Provenance finds where company documents disagree, routes each conflict to the owners of both sides, flags stale knowledge, and answers questions without ever blending conflicting values. It runs on the EKIP platform layer that the PRD specifies.
 
-About 10,000 lines of Python in `provenance/` and `tests/`. The project is **not a git repo** and nothing has been committed.
+About 10,000 lines of Python in `provenance/` and `tests/`. Git: private GitHub repo `LakshmirajSunilSawant/provenance`, branch `main`. Local data (`data/`, `*.db`, `.venv`, `.env*`) is gitignored.
 
 ## Environment
 
@@ -87,13 +87,13 @@ All PRD features are implemented. What remains needs things this machine does no
 
 1. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
 2. A real pilot corpus for benchmark v2, labelled with `docs/labelling-guidelines.md`.
-3. Push to a repo so CI runs; test the S3 snapshot backend against MinIO.
+3. Check the first CI run on GitHub and fix anything it finds; test the S3 snapshot backend against MinIO.
 
 ## Known caveats to keep stating honestly
 
 - The LLM paths (judge, planner, final answer, text-to-SQL, LLM extractor, canonicalization tie-break, suggestions, translation, streaming, OpenAI-compatible client) are tested only with scripted stand-ins. They have never called a real API, because no credentials are set.
 - The Tavily web agent is tested only with a fake client.
-- The GitHub Actions workflow has never run, because there is no repo.
+- The GitHub Actions workflow first ran on 2026-12-02 after the initial push; check its result.
 - Extraction scores are inflated: the generator and the rule extractor share sentence templates.
 - The hidden split guards against overfitting thresholds, not templates.
 - The canonicalizer misses pure synonyms (for example "training budget" vs "learning and development budget"). These go to the review queue, and Q&A widens its search to queued entities so they can't hide a conflict.
