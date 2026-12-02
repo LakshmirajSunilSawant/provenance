@@ -1,0 +1,61 @@
+# Full platform: API/UI, PostgreSQL, Qdrant, Jaeger (OTLP traces), Prometheus, Grafana.
+#   docker compose up --build
+#   UI http://localhost:8000 · Jaeger http://localhost:16686 · Grafana http://localhost:3000 (admin/admin)
+# LLM: set PROVENANCE_LLM=anthropic + ANTHROPIC_API_KEY, or PROVENANCE_LLM=vertex + GOOGLE_CLOUD_PROJECT
+#      (mount ADC credentials). Web research: TAVILY_API_KEY. Without them the system runs fully offline.
+
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      PROVENANCE_DB: postgresql://prov:prov@postgres:5432/provenance
+      PROVENANCE_VECTORS: qdrant
+      QDRANT_URL: http://qdrant:6333
+      PROVENANCE_EMBEDDINGS: bge
+      PROVENANCE_RERANKER: cross-encoder
+      PROVENANCE_RERANK_TIMEOUT: "1.0"
+      PROVENANCE_LLM: ${PROVENANCE_LLM:-none}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+      GOOGLE_CLOUD_REGION: ${GOOGLE_CLOUD_REGION:-global}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      PROVENANCE_EVAL_ON_START: "1"
+    depends_on:
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_started}
+      jaeger: {condition: service_started}
+
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: prov, POSTGRES_PASSWORD: prov, POSTGRES_DB: provenance}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U prov"], interval: 5s, retries: 20}
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    volumes: ["qdrant:/qdrant/storage"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment: {COLLECTOR_OTLP_ENABLED: "true"}
+    ports: ["16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./deploy/alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment: {GF_SECURITY_ADMIN_PASSWORD: admin}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata: {}
+  qdrant: {}

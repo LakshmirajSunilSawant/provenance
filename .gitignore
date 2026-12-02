@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+benchmarks/
+*.egg-info/
+data/
+.venv/
+.env
+.env.*
+*.pem
+*.key
+snapshots/
+.claude/

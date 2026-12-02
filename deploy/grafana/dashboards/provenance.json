@@ -1,0 +1,427 @@
+{
+ "title": "Provenance",
+ "uid": "provenance",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "type": "timeseries",
+   "title": "Conflicts created by type (rate)",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (type) (rate(provenance_conflicts_total[5m]))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Owner decisions by action",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (action) (increase(provenance_decisions_total[1h]))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Stage latency p95",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    }
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(provenance_stage_seconds_bucket[5m])))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Agent routes",
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (route) (rate(provenance_agent_routes_total[5m]))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "LLM tokens by route",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (route) (rate(provenance_llm_tokens_total[5m]))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Degraded answers",
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (reason) (increase(provenance_degraded_answers_total[1h]))",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Claim extraction failure rate",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    }
+   },
+   "targets": [
+    {
+     "expr": "rate(provenance_claims_rejected_total[1h]) / clamp_min(rate(provenance_claims_extracted_total[1h]), 1e-9)",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Judge calls per document",
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "rate(provenance_judge_calls_total[1h]) / clamp_min(rate(provenance_documents_ingested_total[1h]), 1e-9)",
+     "refId": "A",
+     "legendFormat": "{{type}}{{action}}{{route}}{{stage}}{{reason}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Ingest freshness p95 (target 30 min)",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    }
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95, sum(rate(provenance_ingest_freshness_seconds_bucket[1h])) by (le))",
+     "refId": "A",
+     "legendFormat": "p95"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Ingest queue depth",
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_ingest_queue_depth",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "LLM spend per hour by route",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (route) (rate(provenance_llm_cost_usd_total[1h])) * 3600",
+     "refId": "A",
+     "legendFormat": "{{route}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Unrouted conflicts and oldest age (h)",
+   "gridPos": {
+    "x": 12,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_unrouted_conflicts",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Median hours to decision",
+   "gridPos": {
+    "x": 0,
+    "y": 48,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "h"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_median_hours_to_decision",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Suppressed share",
+   "gridPos": {
+    "x": 12,
+    "y": 48,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_suppressed_share",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Release gate values",
+   "gridPos": {
+    "x": 0,
+    "y": 56,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_gate_value",
+     "refId": "A",
+     "legendFormat": "{{gate}}"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Alerts firing",
+   "gridPos": {
+    "x": 12,
+    "y": 56,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    }
+   },
+   "targets": [
+    {
+     "expr": "provenance_alerts_firing",
+     "refId": "A",
+     "legendFormat": "{{alert}}"
+    }
+   ]
+  }
+ ]
+}

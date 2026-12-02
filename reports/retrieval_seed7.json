@@ -1,0 +1,51 @@
+[
+ {
+  "configuration": "Dense only: hashed TF-IDF (offline stand-in)",
+  "recall_at_10": 0.808,
+  "mrr": 0.925,
+  "p95_latency_ms": 1.6,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "Dense only: BGE-small + numpy",
+  "recall_at_10": 0.863,
+  "mrr": 0.943,
+  "p95_latency_ms": 19.2,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "Dense only: BGE-small + Qdrant (server)",
+  "recall_at_10": 0.863,
+  "mrr": 0.943,
+  "p95_latency_ms": 41.0,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "BM25 only",
+  "recall_at_10": 0.83,
+  "mrr": 0.915,
+  "p95_latency_ms": 2.0,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "Hybrid (BGE + BM25) with RRF",
+  "recall_at_10": 0.862,
+  "mrr": 0.979,
+  "p95_latency_ms": 21.5,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "Hybrid with RRF + lexical rerank",
+  "recall_at_10": 0.862,
+  "mrr": 0.98,
+  "p95_latency_ms": 24.4,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ },
+ {
+  "configuration": "Hybrid with RRF + cross-encoder rerank",
+  "recall_at_10": 0.886,
+  "mrr": 0.951,
+  "p95_latency_ms": 322.9,
+  "golden_set": "benchmark-v1-seed7 (84 questions)"
+ }
+]

@@ -1,0 +1,32 @@
+# Alert rules for the PRD's Operations section.
+groups:
+  - name: provenance
+    rules:
+      - alert: ExtractionFailureRateHigh
+        expr: max by (source) (provenance_extraction_failure_rate) > 0.02
+        for: 15m
+        labels: {severity: page}
+        annotations:
+          summary: "Claim extraction failure rate above 2% for source {{ $labels.source }}"
+      - alert: UnroutedConflictsStale
+        expr: provenance_unrouted_oldest_hours > 24
+        labels: {severity: page}
+        annotations:
+          summary: "An open conflict has had no notified owner for more than 24 hours"
+      - alert: BenchmarkRegression
+        expr: provenance_alerts_firing{alert="benchmark_regression"} > 0
+        labels: {severity: ticket}
+        annotations:
+          summary: "A release gate regressed by more than 2 points against the last release"
+      - alert: IngestFreshnessSlow
+        expr: histogram_quantile(0.95, sum(rate(provenance_ingest_freshness_seconds_bucket[1h])) by (le)) > 1800
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: "p95 time from document arrival to comparison exceeds the 30 minute freshness target"
+      - alert: LLMSpendSpike
+        expr: sum(rate(provenance_llm_cost_usd_total[1h])) * 3600 > 20
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Estimated LLM spend above $20 per hour"

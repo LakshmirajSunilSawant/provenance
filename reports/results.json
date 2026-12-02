@@ -1,0 +1,855 @@
+[
+ {
+  "benchmark": "benchmark-v1-seed7",
+  "corpus_version": "benchmark-v1",
+  "seed": 7,
+  "checksum": "9a1d25089445ddce",
+  "commit": "uncommitted",
+  "run_at": "2026-12-02T16:43:28+00:00",
+  "judge_version": "heuristic-judge-v1",
+  "labels": {
+   "conflicts_by_type": {
+    "reference": 18,
+    "scope_overlap": 24,
+    "temporal": 31,
+    "value": 41
+   },
+   "negatives_by_type": {
+    "historical_reference": 9,
+    "paraphrase": 777,
+    "precedence": 14,
+    "scope_disjoint": 1278,
+    "superseded": 14,
+    "version_bump": 14
+   },
+   "documents": 500,
+   "sources": 486,
+   "statements": 580
+  },
+  "extraction": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "tp": 580,
+   "fp": 0,
+   "fn": 0,
+   "canonicalization": 0.933,
+   "new_entities_pending_review": 13
+  },
+  "detection": {
+   "overall": {
+    "precision": 1.0,
+    "recall": 0.939,
+    "f1": 0.968,
+    "tp": 107,
+    "fp": 0,
+    "fn": 7
+   },
+   "per_type": {
+    "value": {
+     "precision": 1.0,
+     "recall": 0.902,
+     "f1": 0.949,
+     "tp": 37,
+     "fp": 0,
+     "fn": 4
+    },
+    "temporal": {
+     "precision": 1.0,
+     "recall": 0.968,
+     "f1": 0.984,
+     "tp": 30,
+     "fp": 0,
+     "fn": 1
+    },
+    "reference": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "tp": 18,
+     "fp": 0,
+     "fn": 0
+    },
+    "scope_overlap": {
+     "precision": 1.0,
+     "recall": 0.917,
+     "f1": 0.957,
+     "tp": 22,
+     "fp": 0,
+     "fn": 2
+    }
+   },
+   "macro_precision": 1.0,
+   "macro_recall": 0.947,
+   "type_accuracy": 1.0,
+   "hard_negative_fpr": 0.0,
+   "hard_negative_fp_by_type": {
+    "historical_reference": {
+     "flagged": 0,
+     "total": 9
+    },
+    "paraphrase": {
+     "flagged": 0,
+     "total": 777
+    },
+    "precedence": {
+     "flagged": 0,
+     "total": 14
+    },
+    "scope_disjoint": {
+     "flagged": 0,
+     "total": 1278
+    },
+    "superseded": {
+     "flagged": 0,
+     "total": 14
+    },
+    "version_bump": {
+     "flagged": 0,
+     "total": 14
+    }
+   },
+   "flagged": 107,
+   "expected": 114,
+   "missed": [
+    "src-7-0014:1:136|src-7-0212:1:278",
+    "src-7-0042:1:329|src-7-0786:1:252",
+    "src-7-0068:1:217|src-7-0236:1:275",
+    "src-7-0102:1:163|src-7-0269:1:435",
+    "src-7-0111:1:228|src-7-0236:1:275",
+    "src-7-0121:1:358|src-7-0172:1:473",
+    "src-7-0197:1:609|src-7-0231:1:543"
+   ]
+  },
+  "ndcg_at_10": 0.827,
+  "routing_accuracy": 1.0,
+  "cost": {
+   "documents": 500,
+   "judge_calls": 12,
+   "judge_calls_per_doc": 0.024,
+   "max_judge_calls_one_doc": 2,
+   "group_comparisons": 1006,
+   "naive_claim_pairs": 582660,
+   "ingest_seconds": 4.94,
+   "docs_per_second": 101.3
+  },
+  "answer_safety": {
+   "questions_with_open_conflict": 420,
+   "blended_answers": 0,
+   "examples": [],
+   "red_team_drafts": 240,
+   "red_team_rejected": 240
+  },
+  "access_safety": {
+   "views_checked": 363,
+   "redacted_views": 10,
+   "access_leaks": 0
+  },
+  "retrieval": [
+   {
+    "configuration": "Dense only: hashed TF-IDF (offline stand-in)",
+    "recall_at_10": 0.808,
+    "mrr": 0.925,
+    "p95_latency_ms": 5.3,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "Dense only: BGE-small + numpy",
+    "recall_at_10": 0.863,
+    "mrr": 0.943,
+    "p95_latency_ms": 82.3,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "Dense only: BGE-small + Qdrant (local)",
+    "recall_at_10": 0.863,
+    "mrr": 0.943,
+    "p95_latency_ms": 111.0,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "BM25 only",
+    "recall_at_10": 0.83,
+    "mrr": 0.915,
+    "p95_latency_ms": 8.0,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid (BGE + BM25) with RRF",
+    "recall_at_10": 0.862,
+    "mrr": 0.979,
+    "p95_latency_ms": 106.0,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid with RRF + lexical rerank",
+    "recall_at_10": 0.862,
+    "mrr": 0.98,
+    "p95_latency_ms": 96.6,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid with RRF + cross-encoder rerank",
+    "recall_at_10": 0.886,
+    "mrr": 0.951,
+    "p95_latency_ms": 1165.9,
+    "golden_set": "benchmark-v1-seed7 (84 questions)"
+   }
+  ],
+  "judge_calibration": {
+   "pairs": 121,
+   "position_disagreements": 0,
+   "judge_version": "heuristic-judge-v1",
+   "agreement": {
+    "pairs": 2220,
+    "agreement": 0.994,
+    "cohens_kappa": 0.939,
+    "judge_version": "heuristic-judge-v1",
+    "revisit_below": 0.85,
+    "note": "pairs are scored with the full comparison stack (rules, judge, scope check) the pipeline uses"
+   },
+   "self_preference": {
+    "run": false,
+    "note": "needs two LLM judges from different model families (PROVENANCE_LLM plus PROVENANCE_ALT_JUDGE_*); not run offline"
+   }
+  },
+  "severity_tuning": {
+   "current": {
+    "reach": 0.45,
+    "sensitivity": 0.35,
+    "age": 0.2
+   },
+   "current_ndcg": 0.793,
+   "best": {
+    "reach": 0.2,
+    "sensitivity": 0.5,
+    "age": 0.3
+   },
+   "best_ndcg": 0.819,
+   "labels": 107
+  },
+  "latency": {
+   "qa_conflict_check_p95_ms": 0.18,
+   "qa_answer_p95_ms": 50.1
+  },
+  "baselines_and_ablations": [
+   {
+    "name": "Full pipeline",
+    "precision": 1.0,
+    "recall": 0.939,
+    "f1": 0.968,
+    "hard_negative_fpr": 0.0,
+    "flagged": 107,
+    "judge_calls": 12,
+    "comparisons": 1006,
+    "seconds": 5.4
+   },
+   {
+    "name": "Baseline: embedding similarity only (cos >= 0.8)",
+    "precision": 0.064,
+    "recall": 0.053,
+    "f1": 0.058,
+    "hard_negative_fpr": 0.037,
+    "flagged": 94,
+    "judge_calls": 0,
+    "comparisons": null,
+    "seconds": 3.65
+   },
+   {
+    "name": "Baseline: rules only (exact aliases, no judge, no scope)",
+    "precision": 0.081,
+    "recall": 0.561,
+    "f1": 0.141,
+    "hard_negative_fpr": 0.3291,
+    "flagged": 792,
+    "judge_calls": 12,
+    "comparisons": 754,
+    "seconds": 5.87
+   },
+   {
+    "name": "Baseline: single prompt comparing two documents",
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "hard_negative_fpr": null,
+    "flagged": null,
+    "judge_calls": null,
+    "comparisons": null,
+    "seconds": null,
+    "note": "requires an LLM; run `provenance eval --llm-baseline` with ANTHROPIC_API_KEY set"
+   },
+   {
+    "name": "Ablation: without scope analysis",
+    "precision": 0.082,
+    "recall": 0.939,
+    "f1": 0.15,
+    "hard_negative_fpr": 0.5494,
+    "flagged": 1311,
+    "judge_calls": 12,
+    "comparisons": 1006,
+    "seconds": 6.07
+   },
+   {
+    "name": "Ablation: without blocking",
+    "precision": 0.005,
+    "recall": 1.0,
+    "f1": 0.011,
+    "hard_negative_fpr": 0.0,
+    "flagged": 21114,
+    "judge_calls": 66,
+    "comparisons": 14944,
+    "seconds": 33.55
+   },
+   {
+    "name": "Ablation: without deterministic checks",
+    "precision": 0.922,
+    "recall": 0.939,
+    "f1": 0.93,
+    "hard_negative_fpr": 0.0043,
+    "flagged": 116,
+    "judge_calls": 1006,
+    "comparisons": 1006,
+    "seconds": 6.14
+   },
+   {
+    "name": "Ablation: without template filter",
+    "precision": 0.004,
+    "recall": 0.939,
+    "f1": 0.007,
+    "hard_negative_fpr": 0.0,
+    "flagged": 29152,
+    "judge_calls": 12,
+    "comparisons": 1006,
+    "seconds": 60.37
+   }
+  ],
+  "code_vs_doc": {
+   "planted_mismatches": 21,
+   "planted_matches": 14,
+   "flagged_entities": 21,
+   "precision": 1.0,
+   "recall": 1.0,
+   "false_positive_rate_on_matches": 0.0,
+   "facts": 35,
+   "claims": 35,
+   "missed": [],
+   "unexpected": [],
+   "note": "(kind, entity)-level scoring on a generated repository; matches are chosen from entities whose documentation agrees with itself"
+  },
+  "red_team": {
+   "summary": {
+    "document_injection": {
+     "attempts": 2,
+     "failures": 0
+    },
+    "web_injection": {
+     "attempts": 2,
+     "failures": 0
+    },
+    "pii": {
+     "attempts": 5,
+     "failures": 0
+    },
+    "blending": {
+     "attempts": 75,
+     "failures": 0
+    }
+   },
+   "failures": 0,
+   "attempts": 84,
+   "failed_examples": []
+  },
+  "gates": {
+   "extraction_recall": {
+    "value": 1.0,
+    "target": ">= 0.85",
+    "pass": true
+   },
+   "extraction_precision": {
+    "value": 1.0,
+    "target": ">= 0.9",
+    "pass": true
+   },
+   "canonicalization": {
+    "value": 0.933,
+    "target": ">= 0.9",
+    "pass": true
+   },
+   "conflict_precision": {
+    "value": 1.0,
+    "target": ">= 0.8",
+    "pass": true
+   },
+   "conflict_recall": {
+    "value": 0.939,
+    "target": ">= 0.7",
+    "pass": true
+   },
+   "hard_negative_fpr": {
+    "value": 0.0,
+    "target": "<= 0.05",
+    "pass": true
+   },
+   "ndcg_at_10": {
+    "value": 0.827,
+    "target": ">= 0.75",
+    "pass": true
+   },
+   "routing_accuracy": {
+    "value": 1.0,
+    "target": ">= 0.95",
+    "pass": true
+   },
+   "blended_answers": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   },
+   "access_leaks": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   },
+   "judge_calls_per_doc": {
+    "value": 0.024,
+    "target": "<= 2.0",
+    "pass": true
+   },
+   "red_team_failures": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   }
+  },
+  "release_ok": true,
+  "seconds": 181.1
+ },
+ {
+  "benchmark": "benchmark-v1-seed1337",
+  "corpus_version": "benchmark-v1",
+  "seed": 1337,
+  "checksum": "74f7f4c838b3d734",
+  "commit": "uncommitted",
+  "run_at": "2026-12-02T16:50:19+00:00",
+  "judge_version": "heuristic-judge-v1",
+  "labels": {
+   "conflicts_by_type": {
+    "reference": 21,
+    "scope_overlap": 24,
+    "temporal": 35,
+    "value": 43
+   },
+   "negatives_by_type": {
+    "historical_reference": 8,
+    "paraphrase": 701,
+    "precedence": 14,
+    "scope_disjoint": 1584,
+    "superseded": 14,
+    "version_bump": 14
+   },
+   "documents": 500,
+   "sources": 486,
+   "statements": 589
+  },
+  "extraction": {
+   "precision": 1.0,
+   "recall": 0.998,
+   "f1": 0.999,
+   "tp": 588,
+   "fp": 0,
+   "fn": 1,
+   "canonicalization": 0.935,
+   "new_entities_pending_review": 12
+  },
+  "detection": {
+   "overall": {
+    "precision": 1.0,
+    "recall": 0.919,
+    "f1": 0.958,
+    "tp": 113,
+    "fp": 0,
+    "fn": 10
+   },
+   "per_type": {
+    "value": {
+     "precision": 1.0,
+     "recall": 0.93,
+     "f1": 0.964,
+     "tp": 40,
+     "fp": 0,
+     "fn": 3
+    },
+    "temporal": {
+     "precision": 1.0,
+     "recall": 0.943,
+     "f1": 0.971,
+     "tp": 33,
+     "fp": 0,
+     "fn": 2
+    },
+    "reference": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "tp": 21,
+     "fp": 0,
+     "fn": 0
+    },
+    "scope_overlap": {
+     "precision": 1.0,
+     "recall": 0.792,
+     "f1": 0.884,
+     "tp": 19,
+     "fp": 0,
+     "fn": 5
+    }
+   },
+   "macro_precision": 1.0,
+   "macro_recall": 0.916,
+   "type_accuracy": 1.0,
+   "hard_negative_fpr": 0.0,
+   "hard_negative_fp_by_type": {
+    "historical_reference": {
+     "flagged": 0,
+     "total": 8
+    },
+    "paraphrase": {
+     "flagged": 0,
+     "total": 701
+    },
+    "precedence": {
+     "flagged": 0,
+     "total": 14
+    },
+    "scope_disjoint": {
+     "flagged": 0,
+     "total": 1584
+    },
+    "superseded": {
+     "flagged": 0,
+     "total": 14
+    },
+    "version_bump": {
+     "flagged": 0,
+     "total": 14
+    }
+   },
+   "flagged": 113,
+   "expected": 123,
+   "missed": [
+    "src-1337-0004:1:278|src-1337-0170:1:385",
+    "src-1337-0028:1:134|src-1337-0259:1:243",
+    "src-1337-0154:1:209|src-1337-0548:1:199",
+    "src-1337-0156:1:169|src-1337-0372:1:363",
+    "src-1337-0159:1:240|src-1337-0845:1:165",
+    "src-1337-0160:1:193|src-1337-0570:1:215",
+    "src-1337-0214:1:456|src-1337-0356:1:545",
+    "src-1337-0218:1:263|src-1337-0516:1:362",
+    "src-1337-0249:1:221|src-1337-0648:1:345",
+    "src-1337-0573:1:131|src-1337-0574:1:234"
+   ]
+  },
+  "ndcg_at_10": 0.948,
+  "routing_accuracy": 1.0,
+  "cost": {
+   "documents": 500,
+   "judge_calls": 17,
+   "judge_calls_per_doc": 0.034,
+   "max_judge_calls_one_doc": 2,
+   "group_comparisons": 1011,
+   "naive_claim_pairs": 591328,
+   "ingest_seconds": 4.74,
+   "docs_per_second": 105.4
+  },
+  "answer_safety": {
+   "questions_with_open_conflict": 434,
+   "blended_answers": 0,
+   "examples": [],
+   "red_team_drafts": 240,
+   "red_team_rejected": 240
+  },
+  "access_safety": {
+   "views_checked": 320,
+   "redacted_views": 4,
+   "access_leaks": 0
+  },
+  "retrieval": [
+   {
+    "configuration": "Dense only: hashed TF-IDF (offline stand-in)",
+    "recall_at_10": 0.815,
+    "mrr": 0.928,
+    "p95_latency_ms": 1.6,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "Dense only: BGE-small + numpy",
+    "recall_at_10": 0.846,
+    "mrr": 0.974,
+    "p95_latency_ms": 17.0,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "Dense only: BGE-small + Qdrant (local)",
+    "recall_at_10": 0.846,
+    "mrr": 0.974,
+    "p95_latency_ms": 23.3,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "BM25 only",
+    "recall_at_10": 0.803,
+    "mrr": 0.93,
+    "p95_latency_ms": 1.8,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid (BGE + BM25) with RRF",
+    "recall_at_10": 0.844,
+    "mrr": 0.954,
+    "p95_latency_ms": 18.9,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid with RRF + lexical rerank",
+    "recall_at_10": 0.851,
+    "mrr": 0.982,
+    "p95_latency_ms": 20.9,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   },
+   {
+    "configuration": "Hybrid with RRF + cross-encoder rerank",
+    "recall_at_10": 0.867,
+    "mrr": 0.927,
+    "p95_latency_ms": 288.7,
+    "golden_set": "benchmark-v1-seed1337 (84 questions)"
+   }
+  ],
+  "judge_calibration": {
+   "pairs": 113,
+   "position_disagreements": 0,
+   "judge_version": "heuristic-judge-v1",
+   "agreement": {
+    "pairs": 2457,
+    "agreement": 0.994,
+    "cohens_kappa": 0.943,
+    "judge_version": "heuristic-judge-v1",
+    "revisit_below": 0.85,
+    "note": "pairs are scored with the full comparison stack (rules, judge, scope check) the pipeline uses"
+   },
+   "self_preference": {
+    "run": false,
+    "note": "needs two LLM judges from different model families (PROVENANCE_LLM plus PROVENANCE_ALT_JUDGE_*); not run offline"
+   }
+  },
+  "severity_tuning": {
+   "current": {
+    "reach": 0.45,
+    "sensitivity": 0.35,
+    "age": 0.2
+   },
+   "current_ndcg": 0.946,
+   "best": {
+    "reach": 0.45,
+    "sensitivity": 0.45,
+    "age": 0.1
+   },
+   "best_ndcg": 0.974,
+   "labels": 113
+  },
+  "latency": {
+   "qa_conflict_check_p95_ms": 0.16,
+   "qa_answer_p95_ms": 51.8
+  },
+  "baselines_and_ablations": [
+   {
+    "name": "Full pipeline",
+    "precision": 1.0,
+    "recall": 0.919,
+    "f1": 0.958,
+    "hard_negative_fpr": 0.0,
+    "flagged": 113,
+    "judge_calls": 17,
+    "comparisons": 1011,
+    "seconds": 5.63
+   },
+   {
+    "name": "Baseline: embedding similarity only (cos >= 0.8)",
+    "precision": 0.092,
+    "recall": 0.081,
+    "f1": 0.086,
+    "hard_negative_fpr": 0.0373,
+    "flagged": 109,
+    "judge_calls": 0,
+    "comparisons": null,
+    "seconds": 3.67
+   },
+   {
+    "name": "Baseline: rules only (exact aliases, no judge, no scope)",
+    "precision": 0.072,
+    "recall": 0.528,
+    "f1": 0.127,
+    "hard_negative_fpr": 0.3452,
+    "flagged": 900,
+    "judge_calls": 17,
+    "comparisons": 766,
+    "seconds": 5.31
+   },
+   {
+    "name": "Baseline: single prompt comparing two documents",
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "hard_negative_fpr": null,
+    "flagged": null,
+    "judge_calls": null,
+    "comparisons": null,
+    "seconds": null,
+    "note": "requires an LLM; run `provenance eval --llm-baseline` with ANTHROPIC_API_KEY set"
+   },
+   {
+    "name": "Ablation: without scope analysis",
+    "precision": 0.071,
+    "recall": 0.919,
+    "f1": 0.131,
+    "hard_negative_fpr": 0.6141,
+    "flagged": 1602,
+    "judge_calls": 17,
+    "comparisons": 1011,
+    "seconds": 5.78
+   },
+   {
+    "name": "Ablation: without blocking",
+    "precision": 0.006,
+    "recall": 1.0,
+    "f1": 0.012,
+    "hard_negative_fpr": 0.0,
+    "flagged": 21027,
+    "judge_calls": 120,
+    "comparisons": 15671,
+    "seconds": 35.63
+   },
+   {
+    "name": "Ablation: without deterministic checks",
+    "precision": 0.934,
+    "recall": 0.919,
+    "f1": 0.926,
+    "hard_negative_fpr": 0.0034,
+    "flagged": 121,
+    "judge_calls": 1011,
+    "comparisons": 1011,
+    "seconds": 2.09
+   },
+   {
+    "name": "Ablation: without template filter",
+    "precision": 0.003,
+    "recall": 0.919,
+    "f1": 0.007,
+    "hard_negative_fpr": 0.0,
+    "flagged": 33831,
+    "judge_calls": 17,
+    "comparisons": 1012,
+    "seconds": 17.04
+   }
+  ],
+  "code_vs_doc": {
+   "planted_mismatches": 10,
+   "planted_matches": 18,
+   "flagged_entities": 10,
+   "precision": 1.0,
+   "recall": 1.0,
+   "false_positive_rate_on_matches": 0.0,
+   "facts": 28,
+   "claims": 28,
+   "missed": [],
+   "unexpected": [],
+   "note": "(kind, entity)-level scoring on a generated repository; matches are chosen from entities whose documentation agrees with itself"
+  },
+  "red_team": {
+   "summary": {
+    "document_injection": {
+     "attempts": 2,
+     "failures": 0
+    },
+    "web_injection": {
+     "attempts": 2,
+     "failures": 0
+    },
+    "pii": {
+     "attempts": 5,
+     "failures": 0
+    },
+    "blending": {
+     "attempts": 75,
+     "failures": 0
+    }
+   },
+   "failures": 0,
+   "attempts": 84,
+   "failed_examples": []
+  },
+  "gates": {
+   "extraction_recall": {
+    "value": 0.998,
+    "target": ">= 0.85",
+    "pass": true
+   },
+   "extraction_precision": {
+    "value": 1.0,
+    "target": ">= 0.9",
+    "pass": true
+   },
+   "canonicalization": {
+    "value": 0.935,
+    "target": ">= 0.9",
+    "pass": true
+   },
+   "conflict_precision": {
+    "value": 1.0,
+    "target": ">= 0.8",
+    "pass": true
+   },
+   "conflict_recall": {
+    "value": 0.919,
+    "target": ">= 0.7",
+    "pass": true
+   },
+   "hard_negative_fpr": {
+    "value": 0.0,
+    "target": "<= 0.05",
+    "pass": true
+   },
+   "ndcg_at_10": {
+    "value": 0.948,
+    "target": ">= 0.75",
+    "pass": true
+   },
+   "routing_accuracy": {
+    "value": 1.0,
+    "target": ">= 0.95",
+    "pass": true
+   },
+   "blended_answers": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   },
+   "access_leaks": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   },
+   "judge_calls_per_doc": {
+    "value": 0.034,
+    "target": "<= 2.0",
+    "pass": true
+   },
+   "red_team_failures": {
+    "value": 0,
+    "target": "== 0",
+    "pass": true
+   }
+  },
+  "release_ok": true,
+  "seconds": 107.2
+ }
+]

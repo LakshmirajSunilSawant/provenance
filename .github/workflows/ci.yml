@@ -1,0 +1,32 @@
+name: ci
+# Evaluation is the release process: any change to prompts, models, chunking,
+# thresholds or the judge runs the full gates; a failing gate blocks merge.
+on: [push, pull_request]
+jobs:
+  test-and-gates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: prov, POSTGRES_PASSWORD: prov, POSTGRES_DB: provenance}
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U prov" --health-interval 5s --health-retries 20
+      qdrant:
+        image: qdrant/qdrant:v1.13.2
+        ports: ["6333:6333"]
+    env:
+      PROVENANCE_TEST_PG: postgresql://prov:prov@localhost:55432/provenance
+      PROVENANCE_TEST_QDRANT: http://localhost:6333
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - run: pip install -e ".[platform,dev]"
+      - name: Unit, journey, platform and integration tests (includes release gates on dev + hidden split)
+        run: pytest -q
+      - name: Full evaluation with baselines, ablations and production retrieval
+        run: python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333 --json results.json --markdown results.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: evaluation, path: "results.*"}

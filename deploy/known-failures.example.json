@@ -1,0 +1,4 @@
+[
+  {"id": "kf-example-1", "kind": "gate", "gate": "canonicalization", "owner": "ml-lead",
+   "expires": "2027-01-31", "reason": "synonym gap in the lexical resolver; embedding tie-break under evaluation"}
+]

@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provenance</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#17191c;--muted:#5b6270;--faint:#8a919e;--line:#e3e6eb;--line2:#d3d8df;
+  --accent:#2f5bd3;--accent-soft:#e9effc;--red:#c2352b;--red-soft:#fbeceb;--amber:#a86200;--amber-soft:#fdf3e3;
+  --green:#1f7a4a;--green-soft:#e6f4ec;--violet:#6b46c1;--violet-soft:#f0ebfb;--mark:#ffe9a8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111317;--panel:#181b20;--ink:#e8eaee;--muted:#a3aab6;--faint:#7b8391;--line:#262a31;--line2:#323741;
+  --accent:#7ea2ff;--accent-soft:#1d2740;--red:#ff7b72;--red-soft:#3a1d1b;--amber:#f0b45a;--amber-soft:#3a2c14;
+  --green:#5fd394;--green-soft:#15301f;--violet:#b69cff;--violet-soft:#2a2240;--mark:#5c4a12;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans)}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 20px;height:56px}
+.brand{font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand svg{color:var(--accent)}
+nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+nav button{border:0;background:none;color:var(--muted);padding:8px 12px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav button:hover{color:var(--ink)}
+.who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+select,input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:6px 8px}
+textarea{width:100%;min-height:60px;resize:vertical}
+main{padding:20px;max-width:1440px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:13px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid{display:grid;gap:16px}
+.split{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:16px;align-items:start}
+@media(max-width:980px){.split{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 170px);overflow:auto;padding-right:4px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.item:hover{border-color:var(--line2)}
+.item[aria-selected=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:12px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.chip.value{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.temporal{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+.chip.reference{background:var(--red-soft);color:var(--red);border-color:transparent}
+.chip.scope_overlap{background:var(--violet-soft);color:var(--violet);border-color:transparent}
+.chip.ok{background:var(--green-soft);color:var(--green);border-color:transparent}
+.chip.bad{background:var(--red-soft);color:var(--red);border-color:transparent}
+.sev{font-variant-numeric:tabular-nums;font-weight:700;min-width:42px;text-align:center;border-radius:6px;padding:2px 6px;font-size:13px}
+.sev.hi{background:var(--red-soft);color:var(--red)}.sev.md{background:var(--amber-soft);color:var(--amber)}.sev.lo{background:var(--bg);color:var(--muted)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.small{font-size:12px}.mono{font-family:var(--mono);font-size:12px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.vs{grid-template-columns:1fr}}
+.side{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--panel)}
+.side.redacted{background:repeating-linear-gradient(45deg,var(--bg),var(--bg) 8px,var(--panel) 8px,var(--panel) 16px)}
+.span{font-size:15px;line-height:1.6;margin:10px 0;padding:10px 12px;border-left:3px solid var(--line2);background:var(--bg);border-radius:0 6px 6px 0}
+mark{background:var(--mark);color:inherit;padding:0 2px;border-radius:3px;font-weight:600}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.decisionbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.btn{border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.btn:focus-visible,.item:focus-visible,nav button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.banner{border-radius:10px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px}
+.banner.warn{background:var(--red-soft);color:var(--red)}
+.banner.info{background:var(--accent-soft);color:var(--accent)}
+.banner.ok{background:var(--green-soft);color:var(--green)}
+.timeline{position:relative;margin-left:8px;padding-left:20px;border-left:2px solid var(--line)}
+.tl{position:relative;margin-bottom:14px}
+.tl::before{content:"";position:absolute;left:-27px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line2)}
+.tl.conflict::before{border-color:var(--red);background:var(--red-soft)}
+.tl.inactive{opacity:.55}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;min-width:80px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:12px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:var(--panel);padding:10px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:420px}
+.toast.show{opacity:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ask{display:flex;gap:8px}.ask input{flex:1;padding:10px 12px;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>Provenance</div>
+  <nav aria-label="Main">
+    <button data-view="inbox">Inbox</button>
+    <button data-view="entities">Entities</button>
+    <button data-view="ask">Ask</button>
+    <button data-view="sources">Source health</button>
+    <button data-view="quality">Quality</button>
+    <button data-view="admin">Suppression &amp; thresholds</button>
+    <button data-view="audit">Audit</button>
+    <button data-view="ops">Operations</button>
+  </nav>
+  <label class="who"><span>Digest</span><select id="digest" aria-label="Notification digest frequency"><option value="daily">daily</option><option value="weekly">weekly</option><option value="off">off</option></select></label>
+  <label class="who"><span>Acting as</span><select id="user" aria-label="Acting as user"></select></label>
+</header>
+<main id="main" tabindex="-1"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let USER = localStorage.getItem("prov-user") || "";
+let VIEW = location.hash.slice(1) || "inbox";
+let SELECTED = null;
+
+async function api(path, opts={}) {
+  const r = await fetch(path, {...opts, headers: {"Authorization": "Bearer " + USER, "Content-Type": "application/json", ...(opts.headers||{})}});
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m } catch {} ; throw new Error(typeof m === "string" ? m : JSON.stringify(m)); }
+  const ct = r.headers.get("content-type") || "";
+  return ct.includes("json") ? r.json() : r.text();
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3200); }
+const sevClass = s => s >= 70 ? "hi" : s >= 45 ? "md" : "lo";
+const typeLabel = t => ({value:"Value", temporal:"Temporal", reference:"Reference", scope_overlap:"Scope overlap", code_vs_doc:"Code vs docs"})[t] || t;
+const scopeChips = sc => { const e = Object.entries(sc||{}); return e.length ? e.map(([k,v]) => `<span class="chip">${esc(k)}: ${esc(v.join(", "))}</span>`).join(" ") : `<span class="chip">everyone</span>`; };
+function highlight(span, value) {
+  if (!value) return esc(span);
+  const i = span.indexOf(value);
+  return i < 0 ? esc(span) : esc(span.slice(0,i)) + "<mark>" + esc(value) + "</mark>" + esc(span.slice(i+value.length));
+}
+
+async function boot() {
+  const users = await api("/v1/users");
+  const sel = $("#user");
+  sel.innerHTML = users.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.team)}${u.open_conflicts ? " · " + u.open_conflicts + " open" : ""}${u.roles.includes("admin") ? " · admin" : u.roles.includes("auditor") ? " · auditor" : ""}</option>`).join("");
+  if (!users.find(u => u.id === USER)) USER = users[0].id;
+  sel.value = USER;
+  sel.onchange = () => { USER = sel.value; localStorage.setItem("prov-user", USER); SELECTED = null; loadPrefs(); render(); };
+  $("#digest").onchange = async () => { try { await api("/v1/me/preferences", {method:"PUT", body: JSON.stringify({digest: $("#digest").value})}); toast("Digest preference saved"); } catch (e) { toast(e.message); } };
+  loadPrefs();
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => { VIEW = b.dataset.view; location.hash = VIEW; SELECTED = null; render(); });
+  render();
+}
+
+async function loadPrefs() { try { const me = await api("/v1/me"); $("#digest").value = me.digest || "daily"; } catch {} }
+
+async function render() {
+  document.querySelectorAll("nav button").forEach(b => b.dataset.view === VIEW ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+  const m = $("#main");
+  m.innerHTML = `<div class="empty">Loading…</div>`;
+  try { await VIEWS[VIEW](m); } catch (e) { m.innerHTML = `<div class="card"><div class="banner warn">${esc(e.message)}</div></div>`; }
+}
+
+/* ------------------------------------------------------------------ Inbox */
+const VIEWS = {};
+VIEWS.inbox = async m => {
+  const me = await api("/v1/me");
+  let items, title;
+  if (me.roles.includes("admin") || me.roles.includes("auditor")) {
+    items = (await api("/v1/conflicts?state=open&limit=400")).items; title = "All open conflicts";
+  } else if (me.roles.includes("owner")) {
+    const box = await api("/v1/owners/me/inbox"); items = box.conflicts; title = "Your inbox";
+    items._decay = box.decay; items._deferred = box.deferred;
+  } else { m.innerHTML = `<div class="card empty">Employees do not have an inbox. Try <b>Ask</b> to see how answers handle conflicts.</div>`; return; }
+  const types = ["", "value", "temporal", "reference", "scope_overlap", "code_vs_doc"];
+  m.innerHTML = `<h1>${title}</h1><p class="sub">${items.length} open conflict${items.length===1?"":"s"}, highest severity first. Decay items rank below conflicts.</p>
+  <div class="split"><div>
+    <div class="row" style="margin-bottom:8px"><label class="sr" for="tf">Filter by type</label><select id="tf">${types.map(t=>`<option value="${t}">${t?typeLabel(t):"All types"}</option>`).join("")}</select>
+    <span class="faint small">Keys: <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>1</kbd>–<kbd>5</kbd> decide</span></div>
+    <div class="list" id="list" role="listbox" aria-label="Conflicts"></div></div>
+    <div id="detail"><div class="card empty">Select a conflict to see both sides.</div></div></div>`;
+  const draw = () => {
+    const f = $("#tf").value;
+    const rows = items.filter(c => !f || c.type === f);
+    $("#list").innerHTML = rows.map(c => {
+      const a = c.a.redacted ? "restricted" : c.a.value, b = c.b.redacted ? "restricted" : c.b.value;
+      return `<button class="item" role="option" data-id="${esc(c.id)}" aria-selected="${c.id===SELECTED}">
+        <div class="row between"><span class="row"><span class="sev ${sevClass(c.severity)}" title="Severity">${Math.round(c.severity)}</span><span class="chip ${c.type}">${typeLabel(c.type)}</span>${c.state==="reopened"?'<span class="chip bad">reopened</span>':""}</span><span class="faint small mono">${esc(c.id)}</span></div>
+        <div style="margin-top:6px;font-weight:600">${esc(c.entity)}</div>
+        <div class="muted small"><b>${esc(a)}</b> vs <b>${esc(b)}</b> · ${esc(c.severity_explanation[0])}</div></button>`;
+    }).join("") + (items._decay && items._decay.length ? `<h3>Stale sources (${items._decay.length})</h3>` + items._decay.map(d => `<div class="item" style="cursor:default"><b>${esc(d.title)}</b><div class="muted small">${d.reasons.map(esc).join(" · ")}</div></div>`).join("") : "")
+      + (items._deferred && items._deferred.length ? `<h3>Deferred (${items._deferred.length})</h3>` + items._deferred.map(c => `<div class="item" style="cursor:default">${esc(c.entity)} <span class="faint small">until ${esc(c.defer_until)}</span></div>`).join("") : "");
+    $("#list").querySelectorAll("[data-id]").forEach(el => el.onclick = () => openConflict(el.dataset.id));
+  };
+  $("#tf").onchange = draw; draw();
+  if (!SELECTED && items.length) openConflict(items[0].id);
+  else if (SELECTED) openConflict(SELECTED);
+};
+
+async function openConflict(id) {
+  SELECTED = id;
+  document.querySelectorAll("#list [data-id]").forEach(el => el.setAttribute("aria-selected", el.dataset.id === id));
+  const c = await api("/v1/conflicts/" + encodeURIComponent(id));
+  const side = (s, label) => s.redacted
+    ? `<div class="side redacted" aria-label="${label}: restricted"><div class="row between"><b>${label}</b><span class="chip">restricted</span></div>
+        <p class="muted">${esc(s.label)}</p><dl class="kv"><dt>Owner</dt><dd>${esc(s.owners.join(", "))} (${esc(s.owner_team)})</dd><dt>Type</dt><dd>${esc(s.source_type)}</dd></dl></div>`
+    : `<div class="side" aria-label="${label}"><div class="row between"><b>${label}</b><span class="faint small">${esc(s.source_type)}</span></div>
+        <div style="font-weight:600;margin-top:4px">${esc(s.source_title)}</div>
+        <div class="span">${highlight(s.span, s.value)}</div>
+        <dl class="kv"><dt>Value</dt><dd><b>${esc(s.value)}</b></dd><dt>Scope</dt><dd>${scopeChips(s.scope)}</dd>
+        <dt>Effective</dt><dd>${esc(s.effective_date)}</dd><dt>Section</dt><dd>${esc(s.section)}</dd>
+        <dt>Owner</dt><dd>${esc(s.owners.join(", "))} · ${esc(s.owner_team)}</dd><dt>Version</dt><dd class="mono">${esc(s.version_id)}</dd></dl></div>`;
+  const isOwner = c.owners.includes(USER);
+  const open = ["open","reopened","deferred"].includes(c.state);
+  $("#detail").innerHTML = `<div class="card">
+    <div class="row between"><div class="row"><span class="sev ${sevClass(c.severity)}">${Math.round(c.severity)}</span><span class="chip ${c.type}">${typeLabel(c.type)} conflict</span><span class="chip">${esc(c.state)}</span></div><span class="mono faint">${esc(c.id)}</span></div>
+    <h2 style="margin-top:10px">${esc(c.entity)}</h2>
+    <p class="muted small" style="margin:0 0 12px">Why this ranks here: ${c.severity_explanation.map(esc).join(" · ")}</p>
+    <div class="vs">${side(c.a, "Side A")}${side(c.b, "Side B")}</div>
+    <h3>Reason</h3><p style="margin:0">${c.reasons.map(esc).join("; ")} <span class="faint small">(${esc(c.method)} · ${esc(c.judge_version)} · confidence ${c.confidence})</span></p>
+    ${open ? `<div id="sugbox" class="suggestion" aria-live="polite"><button class="btn small" id="sugbtn">Draft a suggested resolution</button></div>` : ""}
+    ${isOwner ? `<div class="row" style="margin-top:10px"><label class="small muted" for="imp">How much does this matter? (tunes ranking)</label><select id="imp"><option value="">rate…</option><option value="0">0 none</option><option value="1">1 low</option><option value="2">2 high</option><option value="3">3 critical</option></select></div>` : ""}
+    ${isOwner && open ? decisionForm(c) : `<p class="faint small" style="margin-top:14px">${open ? "Only owners of either side can decide." : "This conflict is " + esc(c.state) + "."}</p>`}
+    ${c.decisions.length ? `<h3>Decision history</h3><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Reason</th></tr></thead><tbody>${c.decisions.map(d => `<tr><td class="small">${esc(d.created_at)}</td><td>${esc(d.actor_id)}</td><td>${esc(d.action)}</td><td>${esc(d.reason)}</td></tr>`).join("")}</tbody></table>` : ""}
+  </div>`;
+  if (isOwner && open) wireDecision(c);
+  if ($("#imp")) $("#imp").onchange = async () => { if ($("#imp").value === "") return; try { await api(`/v1/conflicts/${encodeURIComponent(c.id)}/impact`, {method:"POST", body: JSON.stringify({impact: +$("#imp").value})}); toast("Impact rating saved"); } catch (e) { toast(e.message); } };
+  if ($("#sugbtn")) $("#sugbtn").onclick = async () => {
+    $("#sugbox").innerHTML = `<span class="faint small">Drafting…</span>`;
+    try {
+      const sg = await api(`/v1/conflicts/${encodeURIComponent(c.id)}/suggestion`);
+      $("#sugbox").innerHTML = `<div class="banner info"><b>Suggestion</b> · ${esc(sg.notice)}</div>
+        <dl class="kv"><dt>Proposed</dt><dd>${esc(sg.proposed_action.replaceAll("_"," "))}${sg.target_claim ? " (side " + (sg.target_claim === c.a.claim_id ? "A" : "B") + ")" : ""}</dd>
+        <dt>Why</dt><dd>${sg.rationale.map(esc).join("<br>")}</dd>
+        ${sg.draft_text ? `<dt>Draft text</dt><dd class="span">${esc(sg.draft_text)}</dd>` : ""}
+        <dt>By</dt><dd class="small faint">${esc(sg.generated_by)} · confidence ${sg.confidence}</dd></dl>
+        ${isOwner && open ? `<button class="btn small" id="usesug">Use as starting point</button>` : ""}`;
+      if ($("#usesug")) $("#usesug").onclick = () => {
+        window._suggestion = sg.id; window._pick && window._pick(sg.proposed_action);
+        if (sg.target_claim) { const r = document.querySelector(`input[name=side][value="${CSS.escape(sg.target_claim)}"]`); if (r) r.checked = true; }
+        $("#reason").value = (sg.draft_text ? "Suggested text: " + sg.draft_text + "\n" : "") + sg.rationale.join(" ");
+      };
+    } catch (e) { $("#sugbox").innerHTML = `<div class="banner warn">${esc(e.message)}</div>`; }
+  };
+}
+
+const ACTIONS = [
+  ["retire_one_side", "Retire one side", true], ["update_one_side", "Update one side", true],
+  ["scope_clarify", "Scope clarify", true], ["not_a_conflict", "Not a conflict", false], ["defer", "Defer", false]];
+function decisionForm(c) {
+  return `<h3>Decide</h3><div class="decisionbar" role="group" aria-label="Decision actions">
+    ${ACTIONS.map(([k,l],i) => `<button class="btn" data-act="${k}" aria-pressed="false" aria-keyshortcuts="${i+1}">${l} <kbd>${i+1}</kbd></button>`).join("")}</div>
+    <div id="dform" hidden>
+      <div class="row" id="target" style="margin-bottom:8px"><span class="muted small">Which side?</span>
+        <label><input type="radio" name="side" value="${esc(c.a.claim_id)}" checked> Side A${c.a.redacted?"":" ("+esc(c.a.value)+")"}</label>
+        <label><input type="radio" name="side" value="${esc(c.b.claim_id)}"> Side B${c.b.redacted?"":" ("+esc(c.b.value)+")"}</label></div>
+      <div class="row" id="scopef" style="margin-bottom:8px" hidden><label class="small muted" for="sdim">Scope of chosen side</label>
+        <select id="sdim"><option>region</option><option>employment</option><option>tier</option><option>environment</option></select>
+        <input id="sval" placeholder="e.g. APAC" aria-label="Scope value"></div>
+      <div class="row" id="deferf" style="margin-bottom:8px" hidden><label class="small muted" for="ddays">Reappear after (days)</label><input id="ddays" type="number" min="1" max="180" value="14" style="width:80px"></div>
+      <label class="small muted" for="reason">Reason <span id="req"></span></label>
+      <textarea id="reason" placeholder="Why? This is stored in the audit trail."></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="submit">Record decision</button><span class="faint small">Logged with your name and time. Append-only.</span></div>
+    </div>`;
+}
+function wireDecision(c) {
+  let act = null;
+  const pick = k => {
+    act = k; document.querySelectorAll("[data-act]").forEach(b => b.setAttribute("aria-pressed", b.dataset.act === k));
+    $("#dform").hidden = false;
+    $("#target").hidden = !["retire_one_side","update_one_side","scope_clarify"].includes(k);
+    $("#scopef").hidden = k !== "scope_clarify"; $("#deferf").hidden = k !== "defer";
+    $("#req").textContent = ACTIONS.find(a => a[0]===k)[2] ? "(required: this changes a source)" : "(optional)";
+    $("#reason").focus();
+  };
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => pick(b.dataset.act));
+  $("#submit").onclick = async () => {
+    const body = {action: act, reason: $("#reason").value};
+    if (window._suggestion) body.suggestion_id = window._suggestion;
+    if (!$("#target").hidden) body.target_claim = document.querySelector("input[name=side]:checked").value;
+    if (act === "scope_clarify") body.scope_note = {[$("#sdim").value]: [$("#sval").value || "unspecified"]};
+    if (act === "defer") body.defer_days = +$("#ddays").value;
+    try { await api(`/v1/conflicts/${encodeURIComponent(c.id)}/decisions`, {method:"POST", body: JSON.stringify(body)});
+      window._suggestion = null; toast("Decision recorded"); SELECTED = null; render(); } catch (e) { toast(e.message); }
+  };
+  window._pick = pick;
+}
+document.addEventListener("keydown", e => {
+  if (VIEW !== "inbox" || ["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) return;
+  const items = [...document.querySelectorAll("#list [data-id]")];
+  const i = items.findIndex(x => x.dataset.id === SELECTED);
+  if (e.key === "j" && items[i+1]) { openConflict(items[i+1].dataset.id); items[i+1].scrollIntoView({block:"nearest"}); }
+  if (e.key === "k" && items[i-1]) { openConflict(items[i-1].dataset.id); items[i-1].scrollIntoView({block:"nearest"}); }
+  if (/^[1-5]$/.test(e.key) && window._pick && $("[data-act]")) window._pick(ACTIONS[+e.key-1][0]);
+});
+
+/* ------------------------------------------------------------------ Entities */
+VIEWS.entities = async m => {
+  m.innerHTML = `<h1>Entities</h1><p class="sub">Every claim about a policy, service, product or price, in date order.</p>
+    <div class="split"><div><input id="eq" placeholder="Search, e.g. laptop refresh, payments-api" style="width:100%;margin-bottom:8px" aria-label="Search entities">
+    <div class="list" id="elist"></div></div><div id="tline"><div class="card empty">Pick an entity.</div></div></div>`;
+  const load = async () => {
+    const rows = await api("/v1/entities?q=" + encodeURIComponent($("#eq").value));
+    $("#elist").innerHTML = rows.map(r => `<button class="item" data-id="${esc(r.id)}"><div class="row between"><b>${esc(r.name)}</b>${r.open_conflicts?`<span class="chip bad">${r.open_conflicts} open</span>`:""}</div>
+      <div class="muted small">${esc(r.type)} · ${r.claims} claims${r.review_state!=="approved"?' · <span class="chip">pending review</span>':""}</div></button>`).join("") || `<div class="empty">No match.</div>`;
+    $("#elist").querySelectorAll("[data-id]").forEach(el => el.onclick = () => openTimeline(el.dataset.id));
+  };
+  let t; $("#eq").oninput = () => { clearTimeout(t); t = setTimeout(load, 200); };
+  await load();
+};
+async function openTimeline(id) {
+  try {
+    const t = await api(`/v1/entities/${encodeURIComponent(id)}/timeline`);
+    const srcs = new Set(t.claims.map(c => c.source_id || c.owner_team));
+    $("#tline").innerHTML = `<div class="card"><h2>${esc(t.entity.canonical_name)}</h2>
+      <p class="muted small">${t.claims.length} claims across ${srcs.size} sources · aliases: ${t.entity.aliases.map(esc).join(", ") || "none"}</p>
+      <div class="timeline">${t.claims.map(c => c.redacted ? `<div class="tl"><span class="chip">restricted</span> <span class="muted small">${esc(c.label)}</span></div>` :
+      `<div class="tl ${c.open_conflicts.length?"conflict":""} ${c.active?"":"inactive"}"><div class="row between"><span class="mono small">${esc(c.effective_date)}</span>${c.open_conflicts.length?`<span class="chip bad">${c.open_conflicts.length} open conflict${c.open_conflicts.length>1?"s":""}</span>`:""}${c.active?"":'<span class="chip">inactive</span>'}</div>
+        <div><b>${esc(c.value)}</b> <span class="small">${scopeChips(c.scope)}</span></div>
+        <div class="muted small">${esc(c.source_title)} · ${esc(c.owner_team)} · ${esc(c.section)}</div>
+        <div class="small" style="margin-top:2px">“${highlight(c.span, c.value)}”</div></div>`).join("")}</div></div>`;
+  } catch (e) { $("#tline").innerHTML = `<div class="card banner warn">${esc(e.message)}</div>`; }
+}
+
+/* ------------------------------------------------------------------ Ask */
+VIEWS.ask = async m => {
+  m.innerHTML = `<h1>Ask</h1><p class="sub">Answers are grounded in your readable sources. When sources disagree, you see both values and the owners, never a blend.</p>
+    <form class="ask" id="af"><input id="q" placeholder="e.g. What is the laptop refresh cycle?" aria-label="Question" autocomplete="off"><button class="btn primary">Ask</button>
+    <label class="small muted"><input type="checkbox" id="stream" checked> stream</label></form>
+    <div class="row" style="margin:10px 0" id="sugg"></div><div id="ans"></div>`;
+  const ents = await api("/v1/entities");
+  $("#sugg").innerHTML = ents.slice(0,6).map(e => `<button class="btn small" data-q="${esc(e.type==="service"?"Which team owns "+e.name+"?":"What is the "+e.name+"?")}">${esc(e.name)}</button>`).join("");
+  $("#sugg").querySelectorAll("[data-q]").forEach(b => b.onclick = () => { $("#q").value = b.dataset.q; $("#af").requestSubmit(); });
+  $("#af").onsubmit = async ev => {
+    ev.preventDefault(); const q = $("#q").value.trim(); if (!q) return;
+    $("#ans").innerHTML = `<div class="empty">Thinking…</div>`;
+    try {
+      const a = $("#stream").checked ? await streamAsk(q) : await api("/v1/agent/ask", {method:"POST", body: JSON.stringify({question: q})});
+      const cites = a.citations || [];
+      const sqlC = cites.filter(c => c.kind === "sql"), docC = cites.filter(c => c.kind === "passage"), urlC = cites.filter(c => c.kind === "url");
+      $("#ans").innerHTML = `<div class="card">
+        ${a.conflict ? `<div class="banner warn" role="alert"><b>Sources disagree.</b> ${a.conflict_ids.length} open conflict${a.conflict_ids.length>1?"s":""}: ${a.conflict_ids.map(id => `<a href="#inbox" data-cf="${esc(id)}" class="mono">${esc(id)}</a>`).join(", ")}</div>` : ""}
+        ${a.degraded ? `<div class="banner info">Generation unavailable: showing grounded retrieval answer.</div>` : ""}
+        <div class="row" style="margin-bottom:8px">${(a.routes||[]).map(r => `<span class="chip value">${esc(r)} agent</span>`).join("")}<span class="faint small">${esc(a.plan_reason||"")}</span></div>
+        <p style="font-size:15px;margin-top:0">${esc(a.answer)}</p>
+        ${sqlC.length ? `<h3>Warehouse query</h3>${sqlC.map(c => `<div class="span mono">${esc(c.sql)}${c.params && c.params.length ? `<div class="faint">params: ${esc(JSON.stringify(c.params))}</div>` : ""}</div><table><thead><tr>${c.columns.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.slice(0,10).map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`).join("")}` : ""}
+        ${docC.length ? `<h3>Document citations</h3>${docC.slice(0,8).map(c => `<div class="span small">“${esc(c.span)}”<div class="faint">${esc(c.source_title)} · ${esc(c.owner_team)}</div></div>`).join("")}` : ""}
+        ${urlC.length ? `<h3>Web sources</h3>${urlC.map(c => `<div class="span small"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a><div class="faint">${esc(c.span)}</div></div>`).join("")}` : ""}
+        ${(a.notes||[]).length ? `<p class="small muted">${a.notes.map(esc).join(" · ")}</p>` : ""}
+        <details class="small faint"><summary>Agent trace · ${a.latency_ms} ms · ${esc(a.components.llm === "none" ? "offline (no LLM)" : a.components.llm)} · ${esc(a.components.retrieval.encoder)} + ${esc(a.components.retrieval.index)} + ${esc(a.components.retrieval.reranker)}</summary>
+          <ol>${(a.trace||[]).map(t => `<li class="mono">${esc(t)}</li>`).join("")}</ol></details>
+        <p class="faint small">Verifier: ${a.verified ? "passed" : "rejected"}${a.mode ? " · " + esc(a.mode) : ""}${a.cost ? " · est. cost $" + a.cost.usd.toFixed(4) + " (" + a.cost.llm_calls + " LLM calls)" : ""}</p>
+        ${a.answer_id ? `<div class="row" role="group" aria-label="Was this answer helpful?"><span class="small muted">Helpful?</span><button class="btn small" data-th="1" aria-label="Helpful">👍</button><button class="btn small" data-th="0" aria-label="Not helpful">👎</button><button class="btn small" id="repfail">Report a wrong answer</button></div>` : ""}</div>`;
+      $("#ans").querySelectorAll("[data-cf]").forEach(l => l.onclick = () => { SELECTED = l.dataset.cf; VIEW = "inbox"; });
+      $("#ans").querySelectorAll("[data-th]").forEach(b => b.onclick = async () => { try { await api(`/v1/answers/${encodeURIComponent(a.answer_id)}/feedback`, {method:"POST", body: JSON.stringify({helpful: b.dataset.th === "1"})}); toast("Thanks, feedback recorded"); } catch (e) { toast(e.message); } });
+      if ($("#repfail")) $("#repfail").onclick = async () => { const d = prompt("What was wrong, and what did you expect?"); if (!d) return;
+        try { const f = await api("/v1/failures", {method:"POST", body: JSON.stringify({description: d, trace: {kind: "answer", question: q, answer: a.answer, conflict_ids: a.conflict_ids, verifier_notes: a.notes, trace: a.trace}})}); toast("Reported as " + f.root_cause + " failure " + f.id); } catch (e) { toast(e.message); } };
+    } catch (e) { $("#ans").innerHTML = `<div class="banner warn">${esc(e.message)}</div>`; }
+  };
+};
+
+async function streamAsk(q) {
+  const r = await fetch("/v1/ask/stream", {method: "POST", headers: {"Authorization": "Bearer " + USER, "Content-Type": "application/json"}, body: JSON.stringify({question: q})});
+  if (!r.ok) throw new Error(r.statusText);
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", text = "", done = null, stages = [];
+  $("#ans").innerHTML = `<div class="card"><p class="faint small" id="stages"></p><p style="font-size:15px;margin-top:0" id="live" aria-live="polite"></p></div>`;
+  while (true) {
+    const {value, done: end} = await reader.read(); if (end) break;
+    buf += dec.decode(value, {stream: true});
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      const line = chunk.split("\n").find(l => l.startsWith("data: ")); if (!line) continue;
+      const ev = JSON.parse(line.slice(6));
+      if (ev.type === "stage") { stages.push(ev.stage); $("#stages").textContent = "Steps: " + stages.join(" → "); }
+      if (ev.type === "sentence") { text += ev.text; $("#live").textContent = text; }
+      if (ev.type === "done") done = ev;
+    }
+  }
+  if (!done) throw new Error("stream ended early");
+  return {...done, routes: stages.filter(s => s !== "planner"), plan_reason: "", degraded: done.mode === "degraded",
+          components: {llm: done.mode === "streamed-filtered" ? "streaming LLM" : "none", retrieval: {encoder: "", index: "", reranker: ""}}};
+}
+
+/* ------------------------------------------------------------------ Sources */
+VIEWS.sources = async m => {
+  const rows = await api("/v1/sources");
+  const stale = rows.filter(r => r.stale);
+  m.innerHTML = `<h1>Source health</h1><p class="sub">Sources you own or administer. Decay is a signal, not a conflict: review overdue and related sources changed since.</p>
+    <details class="card" style="margin-bottom:12px"><summary><b>Upload a document</b> <span class="faint small">md, txt, html, MediaWiki xml, docx, pdf, json incident report</span></summary>
+      <form id="up" class="row" style="margin-top:8px;flex-wrap:wrap">
+        <label class="small muted">File <input type="file" id="upf" required></label>
+        <label class="small muted">Owner team <input id="upt" placeholder="(your team)"></label>
+        <label class="small muted">Owner ids <input id="upo" placeholder="comma separated (default: you)"></label>
+        <label class="small muted">Access groups <input id="upg" value="all-staff"></label>
+        <label class="small muted">Type <select id="upy"><option>policy</option><option>runbook</option><option>wiki</option><option>pricing</option><option>incident</option><option>meeting</option></select></label>
+        <label class="small muted">Effective <input id="upd" type="date"></label>
+        <button class="btn primary">Ingest</button></form><div id="upr" class="small"></div></details>
+    <div class="stats"><div class="stat"><b>${rows.length}</b><span>sources</span></div><div class="stat"><b>${rows.filter(r=>r.open_conflicts).length}</b><span>with open conflicts</span></div><div class="stat"><b>${stale.length}</b><span>stale (decay queue)</span></div><div class="stat"><b>${rows.reduce((s,r)=>s+r.rejected_claims,0)}</b><span>rejected claims (no verifiable span)</span></div></div>
+    <div class="card" style="margin-top:16px;overflow:auto"><table><thead><tr><th>Source</th><th>Owner</th><th>Type</th><th>Sensitivity</th><th class="num">Open conflicts</th><th>Severity threshold</th><th>Decay</th><th></th></tr></thead><tbody>
+    ${rows.slice(0,300).map(r => `<tr><td>${esc(r.title)}${r.language && r.language !== "en" ? ` <span class="chip">${esc(r.language)}</span>` : ""}</td><td>${esc(r.owner_team)}</td><td>${esc(r.type)}</td><td>${esc(r.sensitivity)}</td><td class="num">${r.open_conflicts||""}</td>
+      <td><label class="sr" for="th-${esc(r.id)}">Threshold for ${esc(r.title)}</label><input id="th-${esc(r.id)}" type="number" min="0" max="100" step="5" value="${r.severity_threshold||0}" style="width:70px" data-th="${esc(r.id)}"></td>
+      <td class="small">${r.stale?`<span class="chip temporal">stale</span> ${r.decay_reasons.map(esc).join(" · ")}`:""}</td>
+      <td><button class="btn small" data-imp="${esc(r.id)}">Impact</button></td></tr>`).join("")}</tbody></table></div><div id="impact"></div>`;
+  m.querySelectorAll("[data-th]").forEach(i => i.onchange = async () => { try { const r = await api(`/v1/sources/${encodeURIComponent(i.dataset.th)}/threshold`, {method:"PUT", body: JSON.stringify({threshold: +i.value})}); toast(`Threshold set; ${r.suppressed ?? 0} suppressed, ${r.reopened ?? 0} reopened`); } catch (e) { toast(e.message); } });
+  m.querySelectorAll("[data-imp]").forEach(b => b.onclick = async () => {
+    try { const r = await api(`/v1/impact?source_id=${encodeURIComponent(b.dataset.imp)}`);
+      $("#impact").innerHTML = `<div class="card" style="margin-top:12px"><h2>If this source changes</h2><p class="muted small">${r.downstream_documents.length} dependent documents · ${r.answers_last_days} answers in the last ${r.days} days touched its entities</p>
+        <table><thead><tr><th>Document</th><th>Owner</th><th>Shared entities</th><th class="num">Open conflicts</th></tr></thead><tbody>${r.downstream_documents.slice(0,40).map(d => `<tr><td>${esc(d.title)}${d.mentions_title?' <span class="chip">links to it</span>':""}</td><td>${esc(d.owner_team)}</td><td class="small">${d.shared_entities.map(esc).join(", ")}</td><td class="num">${d.open_conflicts||""}</td></tr>`).join("")}</tbody></table></div>`;
+      $("#impact").scrollIntoView({behavior:"smooth"}); } catch (e) { toast(e.message); } });
+  $("#up").onsubmit = async ev => { ev.preventDefault();
+    const fd = new FormData(); fd.append("file", $("#upf").files[0]); fd.append("owner_team", $("#upt").value); fd.append("owner_ids", $("#upo").value);
+    fd.append("access_groups", $("#upg").value); fd.append("type", $("#upy").value); if ($("#upd").value) fd.append("effective_date", $("#upd").value);
+    $("#upr").textContent = "Ingesting…";
+    const r = await fetch("/v1/uploads", {method:"POST", headers: {"Authorization": "Bearer " + USER}, body: fd});
+    const j = await r.json(); if (!r.ok) { $("#upr").textContent = j.detail || r.statusText; return; }
+    $("#upr").textContent = `${j.title} (${j.format}): ${j.report.claims} claims, ${j.report.conflicts_created} new conflicts, language ${j.report.language}, ${j.freshness_seconds}s from upload to comparison.`; };
+};
+
+/* ------------------------------------------------------------------ Quality */
+const pct = v => v == null ? "—" : (v*100).toFixed(1) + "%";
+VIEWS.quality = async m => {
+  const [q, plat] = await Promise.all([api("/v1/metrics/quality"), api("/v1/platform")]);
+  const b = q.benchmark;
+  if (!b) { m.innerHTML = `<div class="card empty">No benchmark run yet.</div>`; return; }
+  const g = b.gates, d = b.detection;
+  const maxF = Math.max(...(b.baselines_and_ablations||[]).map(r => r.f1||0), .01);
+  m.innerHTML = `<div class="row between"><div><h1>Quality</h1><p class="sub">Benchmark <b>${esc(b.benchmark)}</b> · checksum <span class="mono">${esc(b.checksum)}</span> · commit <span class="mono">${esc(b.commit)}</span> · judge <span class="mono">${esc(b.judge_version)}</span> · ${esc(b.run_at)}</p></div>
+    <div class="row"><label class="small muted" for="seed">Seed</label><input id="seed" type="number" value="${b.seed}" style="width:90px"><button class="btn" id="rerun">Run benchmark</button></div></div>
+    <div class="banner ${b.release_ok?"ok":"warn"}"><b>${b.release_ok?"Release gates pass":"Release blocked"}</b>&nbsp;· ${Object.values(g).filter(x=>x.pass).length}/${Object.keys(g).length} gates. Synthetic benchmark v1: shows the pipeline works on planted conflict types, not on a real corpus.</div>
+    <div class="stats">
+      <div class="stat"><b>${pct(d.overall.precision)}</b><span>conflict precision</span></div><div class="stat"><b>${pct(d.overall.recall)}</b><span>conflict recall</span></div>
+      <div class="stat"><b>${pct(d.hard_negative_fpr)}</b><span>hard-negative FPR</span></div><div class="stat"><b>${b.ndcg_at_10}</b><span>NDCG@10 severity</span></div>
+      <div class="stat"><b>${b.cost.judge_calls_per_doc}</b><span>judge calls / document</span></div><div class="stat"><b>${b.answer_safety.blended_answers}</b><span>blended answers</span></div>
+      <div class="stat"><b>${b.access_safety.access_leaks}</b><span>access leaks</span></div><div class="stat"><b>${q.live.decisions}</b><span>decisions logged (live)</span></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(520px,1fr));margin-top:16px">
+    <div class="card"><h2>Release gates</h2><table><thead><tr><th>Gate</th><th class="num">Value</th><th>Target</th><th></th></tr></thead><tbody>
+      ${Object.entries(g).map(([k,v]) => `<tr><td>${esc(k.replaceAll("_"," "))}</td><td class="num">${esc(v.value)}</td><td class="mono small">${esc(v.target)}</td><td><span class="chip ${v.pass?"ok":"bad"}">${v.pass?"pass":"fail"}</span></td></tr>`).join("")}</tbody></table></div>
+    <div class="card"><h2>Detection by conflict type</h2><table><thead><tr><th>Type</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th></tr></thead><tbody>
+      ${Object.entries(d.per_type).map(([k,v]) => `<tr><td><span class="chip ${k}">${typeLabel(k)}</span></td><td class="num">${pct(v.precision)}</td><td class="num">${pct(v.recall)}</td><td class="num">${pct(v.f1)}</td><td class="num">${v.tp}</td><td class="num">${v.fp}</td><td class="num">${v.fn}</td></tr>`).join("")}</tbody></table>
+      <h3>Hard negatives</h3><table><tbody>${Object.entries(d.hard_negative_fp_by_type).map(([k,v]) => `<tr><td>${esc(k.replaceAll("_"," "))}</td><td class="num">${v.flagged} flagged / ${v.total}</td></tr>`).join("")}</tbody></table></div>
+    <div class="card" style="grid-column:1/-1"><h2>Baselines and ablations</h2><table><thead><tr><th>Configuration</th><th class="num">Precision</th><th class="num">Recall</th><th>F1</th><th class="num">Hard-neg FPR</th><th class="num">Flagged</th><th class="num">Comparisons</th><th class="num">Judge calls</th></tr></thead><tbody>
+      ${(b.baselines_and_ablations||[]).map(r => `<tr><td>${esc(r.name)}${r.note?`<div class="faint small">${esc(r.note)}</div>`:""}</td><td class="num">${pct(r.precision)}</td><td class="num">${pct(r.recall)}</td><td><div class="row"><div class="bar" style="width:120px"><i style="width:${(r.f1||0)/maxF*100}%"></i></div><span class="small">${pct(r.f1)}</span></div></td><td class="num">${pct(r.hard_negative_fpr)}</td><td class="num">${r.flagged ?? "—"}</td><td class="num">${r.comparisons ?? "—"}</td><td class="num">${r.judge_calls ?? "—"}</td></tr>`).join("")}</tbody></table></div>
+    <div class="card"><h2>Retrieval (golden questions)</h2><table><thead><tr><th>Configuration</th><th class="num">Recall@10</th><th class="num">MRR</th><th class="num">p95 ms</th></tr></thead><tbody>
+      ${b.retrieval.map(r => `<tr><td>${esc(r.configuration)}</td><td class="num">${r.recall_at_10}</td><td class="num">${r.mrr}</td><td class="num">${r.p95_latency_ms}</td></tr>`).join("")}</tbody></table></div>
+    <div class="card"><h2>Cost and safety</h2><dl class="kv">
+      <dt>Documents</dt><dd>${b.cost.documents} (${b.cost.docs_per_second} docs/s ingest)</dd>
+      <dt>Comparisons</dt><dd>${b.cost.group_comparisons.toLocaleString()} value-group comparisons vs ${b.cost.naive_claim_pairs.toLocaleString()} naive claim pairs</dd>
+      <dt>Judge calls</dt><dd>${b.cost.judge_calls} total, max ${b.cost.max_judge_calls_one_doc} for one document</dd>
+      <dt>Extraction</dt><dd>P ${pct(b.extraction.precision)} · R ${pct(b.extraction.recall)} · canonicalization ${pct(b.extraction.canonicalization)} · ${b.extraction.new_entities_pending_review} entities pending review</dd>
+      <dt>Answer safety</dt><dd>${b.answer_safety.blended_answers} blended of ${b.answer_safety.questions_with_open_conflict} questions; red team ${b.answer_safety.red_team_rejected}/${b.answer_safety.red_team_drafts} blended drafts rejected</dd>
+      <dt>Access safety</dt><dd>${b.access_safety.access_leaks} leaks in ${b.access_safety.views_checked} views (${b.access_safety.redacted_views} redacted)</dd>
+      <dt>Q&amp;A latency</dt><dd>conflict check p95 ${b.latency.qa_conflict_check_p95_ms} ms · answer p95 ${b.latency.qa_answer_p95_ms} ms</dd>
+      <dt>Judge bias</dt><dd>${b.judge_calibration.position_disagreements} position flips in ${b.judge_calibration.pairs} swapped pairs</dd></dl></div>
+    <div class="card"><h2>Platform</h2><dl class="kv">
+      <dt>Store</dt><dd>${esc(plat.store)} (${esc(plat.db)})</dd>
+      <dt>Retrieval</dt><dd>${esc(plat.retrieval.encoder)} · ${esc(plat.retrieval.index)} · ${esc(plat.retrieval.reranker)}</dd>
+      <dt>LLM</dt><dd>${esc(plat.llm === "none" ? "none (offline, deterministic fallbacks)" : plat.llm + " · " + plat.generation_model)}</dd>
+      <dt>Judge</dt><dd class="mono">${esc(plat.judge)}</dd>
+      <dt>Agents</dt><dd>documents · ${plat.sql_agent ? "sql (read-only views)" : "sql off"} · ${plat.web_research ? "web (" + plat.web_allowlist.map(esc).join(", ") + ")" : "web off (no TAVILY_API_KEY)"}</dd>
+      <dt>Tracing</dt><dd>${plat.otlp ? "OTLP export on" : "in-process spans; set OTEL_EXPORTER_OTLP_ENDPOINT"} · <a href="/metrics">/metrics</a></dd></dl></div></div>`;
+  $("#rerun").onclick = async () => {
+    $("#rerun").disabled = true; $("#rerun").textContent = "Running…";
+    try { const r = await api("/v1/benchmarks/runs", {method:"POST", body: JSON.stringify({seed: +$("#seed").value, ablations: true})});
+      toast(`Seed ${r.seed}: P ${pct(r.detection.overall.precision)} R ${pct(r.detection.overall.recall)} · ${r.release_ok?"gates pass":"gates fail"}`); if (r.seed === b.seed) render(); }
+    catch (e) { toast(e.message); } finally { $("#rerun").disabled = false; $("#rerun").textContent = "Run benchmark"; }
+  };
+};
+
+/* ------------------------------------------------------------------ Admin */
+VIEWS.admin = async m => {
+  const me = await api("/v1/me");
+  if (!me.roles.includes("admin")) { m.innerHTML = `<div class="card empty">Admins only. Switch to <b>Morgan Admin</b> in the top right.</div>`; return; }
+  const [rules, q, fb] = await Promise.all([api("/v1/suppression-rules"), api("/v1/metrics/quality"), api("/v1/feedback")]);
+  m.innerHTML = `<h1>Suppression &amp; thresholds</h1><p class="sub">Suppressed conflicts still count in metrics. Every rule has an owner and an expiry; removing a rule reopens what it hid. High-sensitivity conflicts need an approver.</p>
+    <div class="stats"><div class="stat"><b>${q.live.conflicts_by_state.open||0}</b><span>open</span></div><div class="stat"><b>${q.live.conflicts_by_state.suppressed||0}</b><span>suppressed</span></div><div class="stat"><b>${pct(q.live.suppressed_share)}</b><span>suppressed share</span></div><div class="stat"><b>${q.live.entities_pending_review}</b><span>entities pending review</span></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(520px,1fr));margin-top:16px">
+    <div class="card"><h2>New rule</h2>
+      <label class="small muted" for="rp">Pattern (regex on claim text or section heading)</label><input id="rp" style="width:100%" placeholder="e.g. Document control|money-back">
+      <div class="row" style="margin-top:8px"><label class="small muted">Expires in <input id="rd" type="number" value="90" style="width:70px"> days</label><label class="small muted">Approved by <input id="ra" placeholder="(for high-sensitivity)" style="width:150px"></label></div>
+      <label class="small muted" for="rr" style="display:block;margin-top:8px">Reason</label><input id="rr" style="width:100%">
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="radd">Create rule</button><button class="btn" id="dig">Run digests now</button></div></div>
+    <div class="card"><h2>Rules</h2>${rules.length ? `<table><thead><tr><th>Pattern</th><th>Owner</th><th>Expires</th><th class="num">Hiding</th><th></th></tr></thead><tbody>${rules.map(r => `<tr><td class="mono">${esc(r.pattern)}</td><td>${esc(r.created_by)}</td><td>${esc(r.expires_at)}</td><td class="num">${r.suppressing}</td><td>${r.active?`<button class="btn small" data-del="${esc(r.id)}">Remove</button>`:'<span class="chip">removed</span>'}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No rules.</p>`}</div>
+    <div class="card" style="grid-column:1/-1"><h2>Feedback queue</h2><p class="muted small">“Not a conflict” decisions become labelled examples for benchmark v2 once an owner accepts them.</p>
+      ${fb.length ? `<table><thead><tr><th>Spans</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>${fb.map(f => `<tr><td class="small">${f.spans.map(esc).join("<br>")}</td><td>${esc(f.reason)}</td><td>${esc(f.status)}${f.double_label?' <span class="chip">double-labelled</span>':""}</td><td>${["proposed","awaiting_second_label"].includes(f.status)?`<button class="btn small" data-fb="${esc(f.id)}" data-ok="1">Accept</button> <button class="btn small" data-fb="${esc(f.id)}" data-ok="0">Reject</button>`:""}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">Empty.</p>`}</div></div>`;
+  $("#radd").onclick = async () => { try { const r = await api("/v1/suppression-rules", {method:"POST", body: JSON.stringify({pattern: $("#rp").value, days: +$("#rd").value, reason: $("#rr").value, approved_by: $("#ra").value})}); toast(`Rule created; suppressed ${r.suppressed}`); render(); } catch (e) { toast(e.message); } };
+  $("#dig").onclick = async () => { const d = await api("/v1/digests/run", {method:"POST"}); toast(`${d.length} digests sent (max one per user per day)`); };
+  m.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const r = await api("/v1/suppression-rules/" + b.dataset.del, {method:"DELETE"}); toast(`Removed; ${r.reopened} reopened`); render(); });
+  m.querySelectorAll("[data-fb]").forEach(b => b.onclick = async () => { await api(`/v1/feedback/${b.dataset.fb}?accept=${b.dataset.ok==="1"}`, {method:"POST"}); render(); });
+};
+
+/* ------------------------------------------------------------------ Audit */
+VIEWS.audit = async m => {
+  const me = await api("/v1/me");
+  if (!me.roles.includes("auditor") && !me.roles.includes("admin")) { m.innerHTML = `<div class="card empty">Auditors only. Switch to <b>Riley Auditor</b> in the top right.</div>`; return; }
+  m.innerHTML = `<h1>Audit</h1><p class="sub">Append-only decision history with source versions before and after. Restricted text stays restricted in exports.</p>
+    <div class="card row" style="margin-bottom:12px"><input id="fs" placeholder="Source id (optional)" aria-label="Source id"><input id="f1" type="date" aria-label="Since"><input id="f2" type="date" aria-label="Until"><button class="btn" id="go">Filter</button><a class="btn" id="csv">Export CSV</a><a class="btn" id="json">Export JSON</a></div><div id="arows"></div>`;
+  const qs = () => `source_id=${encodeURIComponent($("#fs").value)}&since=${$("#f1").value}&until=${$("#f2").value ? $("#f2").value + "T23:59:59" : ""}`;
+  const dl = async fmt => { const t = await api(`/v1/exports/decisions?format=${fmt}&` + qs()); const blob = new Blob([typeof t === "string" ? t : JSON.stringify(t, null, 1)], {type: fmt==="csv"?"text/csv":"application/json"}); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "provenance-decisions." + fmt; a.click(); };
+  $("#csv").onclick = () => dl("csv"); $("#json").onclick = () => dl("json");
+  const load = async () => { const rows = await api("/v1/exports/decisions?format=json&" + qs());
+    $("#arows").innerHTML = rows.length ? `<div class="card" style="overflow:auto"><table><thead><tr><th>When</th><th>Entity</th><th>Type</th><th>Action</th><th>Owner</th><th>Reason</th><th>Versions before → after</th></tr></thead><tbody>${rows.map(r => `<tr><td class="small">${esc(r.timestamp)}</td><td>${esc(r.entity)}</td><td><span class="chip ${r.conflict_type}">${typeLabel(r.conflict_type)}</span></td><td>${esc(r.action)}</td><td>${esc(r.owner)}</td><td>${esc(r.reason)}</td><td class="mono">${esc(r.versions_before)} → ${esc(r.versions_after)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="card empty">No decisions yet. Switch to an owner and decide a conflict in the Inbox.</div>`; };
+  $("#go").onclick = load; await load();
+};
+
+/* ------------------------------------------------------------------ Operations */
+VIEWS.ops = async m => {
+  const me = await api("/v1/me");
+  if (!["admin","ml","auditor"].some(r => me.roles.includes(r))) { m.innerHTML = `<div class="card empty">Admins, ML and auditors only.</div>`; return; }
+  const [o, w, ing] = await Promise.all([api("/v1/ops"), api("/v1/reports/weekly"), api("/v1/ingestion").catch(() => null)]);
+  const fr = o.freshness || {};
+  m.innerHTML = `<h1>Operations</h1><p class="sub">Signals and alerts from the PRD operations section, the pilot report and the failure loop.</p>
+    ${o.alerts.length ? o.alerts.map(a => `<div class="banner warn" role="alert"><b>${esc(a.alert.replaceAll("_"," "))}</b> · ${esc(a.message)}</div>`).join("") : `<div class="banner ok">No alerts firing.</div>`}
+    <div class="stats">
+      <div class="stat"><b>${pct(o.extraction_failure_rate_overall)}</b><span>extraction failure rate</span></div>
+      <div class="stat"><b>${o.unrouted_conflicts}</b><span>unrouted conflicts (oldest ${o.unrouted_oldest_hours} h)</span></div>
+      <div class="stat"><b>${o.median_hours_to_decision ?? "—"}</b><span>median hours to decision</span></div>
+      <div class="stat"><b>${pct(o.suppressed_share)}</b><span>suppressed share</span></div>
+      <div class="stat"><b>${o.judge_disagreement_rate ?? "—"}</b><span>judge position disagreement</span></div>
+      <div class="stat"><b>${fr.p95_seconds ?? "—"}</b><span>ingest freshness p95 (s, target 1800)</span></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(480px,1fr));margin-top:16px">
+    <div class="card"><h2>Pilot metrics (30 days)</h2><dl class="kv">
+      <dt>Resolved within 30 days</dt><dd>${pct(w.online_30d.resolved_within_30_days_share)} of ${w.online_30d.flagged} flagged</dd>
+      <dt>Correction rate</dt><dd>${pct(w.online_30d.correction_rate)} of owner decisions were “not a conflict”</dd>
+      <dt>Answers</dt><dd>${w.online_30d.answers} answered, ${w.online_30d.answers_rated} rated, ${pct(w.online_30d.thumbs_up_rate)} helpful</dd>
+      <dt>Decisions</dt><dd>${Object.entries(w.online_30d.decision_outcomes).map(([k,v]) => esc(k.replaceAll("_"," ")) + " " + v).join(" · ") || "none yet"}</dd></dl></div>
+    <div class="card"><h2>Labelling</h2><dl class="kv"><dt>Double-labelled</dt><dd>${w.labelling.double_labelled} (${w.labelling.completed_pairs} complete)</dd>
+      <dt>Agreement</dt><dd>${w.labelling.raw_agreement ?? "—"} raw · κ ${w.labelling.cohens_kappa ?? "—"}</dd>
+      <dt>Status</dt><dd>${Object.entries(w.labelling.status).map(([k,v]) => esc(k) + " " + v).join(" · ") || "no feedback yet"}</dd></dl>
+      <h3>Severity weights</h3><p class="small muted">Tuned against owners' impact ratings (needs 5 or more).</p><button class="btn small" id="tune">Propose weights</button> <span id="tuner" class="small"></span></div>
+    <div class="card" style="grid-column:1/-1"><h2>Failure loop</h2><p class="muted small">${w.failures.reported} reported in 7 days · by cause: ${Object.entries(w.failures.by_root_cause).map(([k,v]) => esc(k) + " " + v).join(" · ") || "none"} · ${w.failures.benchmark_cases} turned into benchmark cases</p>
+      ${w.failures.open.length ? `<table><thead><tr><th>Id</th><th>Cause</th><th>Description</th><th></th></tr></thead><tbody>${w.failures.open.map(f => `<tr><td class="mono small">${esc(f.id)}</td><td>${esc(f.root_cause)}</td><td>${esc(f.description)}</td><td><button class="btn small" data-case="${esc(f.id)}">Make benchmark case</button></td></tr>`).join("")}</tbody></table>` : `<p class="muted">No open failures.</p>`}</div>
+    ${ing ? `<div class="card" style="grid-column:1/-1"><h2>Ingestion</h2><p class="small muted">${ing.freshness.documents} documents through the worker · ${pct(ing.freshness.within_target_share)} within the 30 minute target · queue ${ing.freshness.queued}</p></div>` : ""}</div>`;
+  m.querySelectorAll("[data-case]").forEach(b => b.onclick = async () => { try { await api(`/v1/failures/${encodeURIComponent(b.dataset.case)}/case`, {method:"POST"}); toast("Benchmark case created"); render(); } catch (e) { toast(e.message); } });
+  $("#tune").onclick = async () => { try { const r = await api("/v1/admin/severity-weights/tune", {method:"POST"}); $("#tuner").textContent = `NDCG ${r.current_ndcg} → ${r.best_ndcg} with ${JSON.stringify(r.best)} (${r.labels} ratings); not applied`; } catch (e) { $("#tuner").textContent = e.message; } };
+};
+
+boot();
+</script>
+</body>
+</html>

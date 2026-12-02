@@ -1,0 +1,81 @@
+{
+ "benchmark": "benchmark-v1-seed7",
+ "seed": 7,
+ "checksum": "9a1d25089445ddce",
+ "commit": "uncommitted",
+ "run_at": "2026-12-02T16:36:23+00:00",
+ "judge_version": "heuristic-judge-v1",
+ "gates": {
+  "extraction_recall": {
+   "value": 1.0,
+   "target": ">= 0.85",
+   "pass": true
+  },
+  "extraction_precision": {
+   "value": 1.0,
+   "target": ">= 0.9",
+   "pass": true
+  },
+  "canonicalization": {
+   "value": 0.933,
+   "target": ">= 0.9",
+   "pass": true
+  },
+  "conflict_precision": {
+   "value": 1.0,
+   "target": ">= 0.8",
+   "pass": true
+  },
+  "conflict_recall": {
+   "value": 0.939,
+   "target": ">= 0.7",
+   "pass": true
+  },
+  "hard_negative_fpr": {
+   "value": 0.0,
+   "target": "<= 0.05",
+   "pass": true
+  },
+  "ndcg_at_10": {
+   "value": 0.827,
+   "target": ">= 0.75",
+   "pass": true
+  },
+  "routing_accuracy": {
+   "value": 1.0,
+   "target": ">= 0.95",
+   "pass": true
+  },
+  "blended_answers": {
+   "value": 0,
+   "target": "== 0",
+   "pass": true
+  },
+  "access_leaks": {
+   "value": 0,
+   "target": "== 0",
+   "pass": true
+  },
+  "judge_calls_per_doc": {
+   "value": 0.024,
+   "target": "<= 2.0",
+   "pass": true
+  },
+  "red_team_failures": {
+   "value": 0,
+   "target": "== 0",
+   "pass": true
+  }
+ },
+ "detection": {
+  "missed": [
+   "src-7-0014:1:136|src-7-0212:1:278",
+   "src-7-0042:1:329|src-7-0786:1:252",
+   "src-7-0068:1:217|src-7-0236:1:275",
+   "src-7-0102:1:163|src-7-0269:1:435",
+   "src-7-0111:1:228|src-7-0236:1:275",
+   "src-7-0121:1:358|src-7-0172:1:473",
+   "src-7-0197:1:609|src-7-0231:1:543"
+  ]
+ }
+}
