@@ -87,13 +87,13 @@ All PRD features are implemented. What remains needs things this machine does no
 
 1. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
 2. A real pilot corpus for benchmark v2, labelled with `docs/labelling-guidelines.md`.
-3. Check the first CI run on GitHub and fix anything it finds; test the S3 snapshot backend against MinIO.
+3. Test the S3 snapshot backend against MinIO.
 
 ## Known caveats to keep stating honestly
 
 - The LLM paths (judge, planner, final answer, text-to-SQL, LLM extractor, canonicalization tie-break, suggestions, translation, streaming, OpenAI-compatible client) are tested only with scripted stand-ins. They have never called a real API, because no credentials are set.
 - The Tavily web agent is tested only with a fake client.
-- The GitHub Actions workflow first ran on 2026-12-02 after the initial push; check its result.
+- CI passes on GitHub (tests + gates with Postgres and Qdrant services). It first failed on mcp 2.x and missing pypdf; fixed by pinning `mcp<2` and installing the `ingest` extra.
 - Extraction scores are inflated: the generator and the rule extractor share sentence templates.
 - The hidden split guards against overfitting thresholds, not templates.
 - The canonicalizer misses pure synonyms (for example "training budget" vs "learning and development budget"). These go to the review queue, and Q&A widens its search to queued entities so they can't hide a conflict.

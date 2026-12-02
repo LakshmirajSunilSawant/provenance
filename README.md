@@ -149,7 +149,7 @@ BGE beats the hashed stand-in by 3 to 6 points of recall, and Qdrant returns the
 * The hidden split uses different random draws from the same templates. It guards against overfitting thresholds, not templates.
 * **The LLM paths have never called a real API.** The judge, planner, final answer, text-to-SQL, LLM extractor, canonicalization tie-break, suggestion drafts, translation pivot, streaming answers and the OpenAI-compatible client are tested with scripted stand-ins, because no credentials were available. The gate numbers above use the offline `HeuristicJudge` and rule extractor. The single-prompt document-comparison baseline (`eval --llm-baseline`) and the judge self-preference check need real models and are reported as not run. Prompt caching and the cost metric are tested against a fake model that returns usage figures; the price table comes from published per-token prices and should be checked against your invoice.
 * **The Tavily web agent and the web connector are tested only with a fake client.** The S3 snapshot backend is untested (the local directory backend is tested).
-* **The CI workflow (`.github/workflows/ci.yml`) first ran on the initial push**; see the Actions tab for its status.
+* The CI workflow (`.github/workflows/ci.yml`) runs the full test suite and the release gates on every push, against real Postgres and Qdrant services, and passes.
 * Qdrant, Postgres, BGE and the cross-encoder are exercised for real by the integration tests and the retrieval table above.
 
 ## How it works
