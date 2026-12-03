@@ -72,6 +72,19 @@ Do not put real documents behind demo mode. For real data, set `PROVENANCE_DEV_A
 
 Vercel and other serverless hosts do not fit: the server is long-running and stateful, and the full image is 3.2 GB.
 
+### Working on the UI
+
+The web UI is a React app in `frontend/` (Vite, TypeScript, Tailwind CSS v4, shadcn-style components, motion). The built files in `provenance/web/app` are committed, so installing the package or building the Docker image needs no Node.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, proxies /v1 to the API on :8000
+npm run build    # type-check and write provenance/web/app
+```
+
+The earlier single-file UI is still served at `/classic`.
+
 ## Configuration
 
 Settings come from environment variables (`provenance/platform/config.py`). Unset means the offline default.

@@ -29,7 +29,7 @@ provenance = "provenance.cli:main"
 include = ["provenance*"]
 
 [tool.setuptools.package-data]
-provenance = ["web/*.html"]
+provenance = ["web/*.html", "web/app/*.html", "web/app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* One accent (--a). Every other shade is mixed from it, so the accent picker re-tints everything. */
+:root {
+  --a: #1d7347;
+  --background: #e9ebe9;
+  --surface: #f5f6f5;
+  --card: #fdfdfc;
+  --foreground: #131a15;
+  --muted-foreground: #626b65;
+  --faint: #6c756f;
+  --border: #e1e6e2;
+  --hatch: #8d9a92;
+  --accent-950: color-mix(in srgb, var(--a) 46%, #000);
+  --accent-800: color-mix(in srgb, var(--a) 76%, #000);
+  --accent-600: color-mix(in oklab, var(--a) 86%, #fff);
+  --accent-400: color-mix(in oklab, var(--a) 60%, #fff);
+  --accent-soft: color-mix(in oklab, var(--a) 12%, #fff);
+  --accent-text: var(--accent-800);
+  --accent-strong: var(--accent-950);
+  --line: var(--accent-950);
+  --mark-bg: #cdeedb;
+  --rose: #c23b3b; --rose-bg: #fdeceb;
+  --amber: #b06d0a; --amber-bg: #fdf3e2;
+  --blue: #2f55c9; --blue-bg: #e8eefd;
+  --violet: #7a4bc9; --violet-bg: #f0e9fc;
+  --pink: #a6457a; --pink-bg: #fbe9f2;
+  --shadow: 0 1px 2px rgb(19 26 21 / .04), 0 8px 24px -12px rgb(19 26 21 / .10);
+  --pop: 0 0 0 1px var(--border), 0 24px 60px -20px rgb(19 26 21 / .35);
+  --deep: color-mix(in srgb, var(--accent-950) 55%, #000);
+  color-scheme: light;
+}
+.dark {
+  --background: #0a0e0b;
+  --surface: #111712;
+  --card: #172019;
+  --foreground: #e7eee9;
+  --muted-foreground: #9ba69f;
+  --faint: #8d9891;
+  --border: #243029;
+  --hatch: #5f6d65;
+  --accent-text: var(--accent-400);
+  --accent-strong: color-mix(in oklab, var(--accent-400) 38%, #eef4f0);
+  --accent-soft: color-mix(in oklab, var(--a) 24%, #172019);
+  --line: color-mix(in oklab, var(--accent-400) 60%, transparent);
+  --mark-bg: color-mix(in oklab, var(--a) 45%, transparent);
+  --rose: #f39191; --rose-bg: rgb(243 145 145 / .12);
+  --amber: #f0b45a; --amber-bg: rgb(240 180 90 / .12);
+  --blue: #9db3ff; --blue-bg: rgb(157 179 255 / .13);
+  --violet: #c7a9ff; --violet-bg: rgb(199 169 255 / .13);
+  --pink: #f39cc8; --pink-bg: rgb(243 156 200 / .13);
+  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 14px 30px -16px rgb(0 0 0 / .7);
+  --pop: 0 0 0 1px var(--border), 0 24px 60px -20px rgb(0 0 0 / .8);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-border: var(--border);
+  --color-hatch: var(--hatch);
+  --color-accent: var(--a);
+  --color-accent-950: var(--accent-950);
+  --color-accent-800: var(--accent-800);
+  --color-accent-600: var(--accent-600);
+  --color-accent-400: var(--accent-400);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-accent-strong: var(--accent-strong);
+  --color-rose: var(--rose); --color-rose-bg: var(--rose-bg);
+  --color-amber: var(--amber); --color-amber-bg: var(--amber-bg);
+  --color-blue: var(--blue); --color-blue-bg: var(--blue-bg);
+  --color-violet: var(--violet); --color-violet-bg: var(--violet-bg);
+  --color-pink: var(--pink); --color-pink-bg: var(--pink-bg);
+  --shadow-soft: var(--shadow);
+  --shadow-pop: var(--pop);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0; background: var(--background); color: var(--foreground);
+  font-family: var(--font-sans); font-size: 15px; line-height: 1.45;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--mark-bg); }
+mark { background: var(--mark-bg); color: inherit; border-radius: 4px; padding: 0 2px; font-weight: 600; }
+
+.focus-ring:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--accent-600); }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hatch) 55%, transparent) transparent; }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+.btn-primary { color: #f2f8f4; background: linear-gradient(180deg, var(--a), var(--accent-950)); }
+.btn-primary:hover { background: linear-gradient(180deg, var(--accent-600), var(--accent-800)); }
+.btn-ghost { color: var(--foreground); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn-ghost:hover { background: var(--accent-soft); }
+.hero { color: #f1f8f3; background: linear-gradient(135deg, var(--accent-800), var(--accent-950)); box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--accent-950) 70%, transparent); }
+.hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--accent-400) 28%, transparent), transparent 60%); }
+.swirl { position: relative; isolation: isolate; overflow: hidden; color: #eef6f1; background: var(--deep); }
+.swirl::before { content: ""; position: absolute; inset: -40%; z-index: -1; background:
+  repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, color-mix(in srgb, var(--accent-400) 22%, transparent) 15px 16px),
+  radial-gradient(70% 60% at 85% 85%, var(--a), transparent 70%),
+  radial-gradient(60% 50% at 10% 0%, var(--accent-950), transparent 70%); }
+.hatch { background: repeating-linear-gradient(-45deg, var(--hatch) 0 2.4px, transparent 2.4px 8px); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hatch) 35%, transparent); }
+.stem::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 10px; transform: translateX(-50%); background: var(--hatch); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
+}

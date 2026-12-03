@@ -47,7 +47,7 @@ Core, the Provenance conflict layer, in `provenance/`:
 - `store.py`: `Store` (SQLite) and `PostgresStore`, both with trigger-enforced append-only decisions. `open_store(url)` picks one, and a URL suffix `#schema=x` selects a Postgres schema.
 - `qa.py`: `Retriever` (dense + BM25 + RRF + reranker; components come from settings) and `Answerer` (conflict-aware answers plus the answer verifier).
 - `access.py`: redaction. `webhooks.py`: HMAC-signed webhooks with retries.
-- `api.py`: FastAPI `/v1` plus `/v1/agent/ask`, `/v1/platform` and `/metrics`. `web/index.html` is the single-file UI.
+- `api.py`: FastAPI `/v1` plus `/v1/agent/ask`, `/v1/platform` and `/metrics`. The UI is a React app in `frontend/` (Vite, TypeScript, Tailwind v4, shadcn-style components in `src/components/ui`, motion, lucide). `npm run build` writes it to `provenance/web/app`, which is committed so pip and Docker need no Node; `api.py` serves it at `/` and mounts `/assets`. `web/index.html` is the earlier single-file UI, still served at `/classic`.
 - `benchmark/`: `catalog.py` and `generator.py` (seeded corpus with an answer key), `loader.py`, `evaluate.py` (gates, baselines, ablations, `retrieval_matrix`).
 
 Platform layer, EKIP, in `provenance/platform/`:
@@ -104,7 +104,8 @@ All PRD features are implemented. What remains needs things this machine does no
 - **Bash heredocs in this harness collapse `\\` to `\`.** Writing Python regex source through `python - <<EOF` put a literal backspace (`\x08`) into a regex once. Use the Edit/Write tools for code that contains backslashes, and run `grep -rlP "\x08" --include=*.py provenance tests` to check.
 - **SQLite authorizer:** `COUNT(*)` over a view becomes a column-less read of the base table. Only that read is allowed, and only for tables behind an allowlisted view.
 - **Metrics:** benchmark engines pass `PipelineOptions(emit_metrics=False)` so dashboards show live traffic only.
-- **Testing the UI:** `node --check` on the extracted script, and headless Chrome screenshots: `chrome.exe --headless=new --screenshot=... --virtual-time-budget=8000 http://localhost:PORT/#view`.
+- **Working on the UI:** `cd frontend && npm install && npm run dev` (Vite on :5173, proxying `/v1` and `/metrics` to the API on :8000). Run `npm run build` and commit `provenance/web/app` after changes. Views live in `frontend/src/views`, the shell in `src/components/shell.tsx`, theme tokens in `src/index.css` (the accent is one variable, `--a`; every shade is mixed from it).
+- **Testing the UI:** `npm run build` type-checks; then headless Chrome screenshots: `chrome.exe --headless=new --screenshot=... --virtual-time-budget=120000 http://localhost:PORT/#view`. Shorter budgets capture mid-animation and look half-rendered.
 - **Bash heredocs with an apostrophe inside a Python string fail to parse** (`unexpected EOF`). Write patch scripts to the scratchpad with the Write tool and run them.
 - **Severity thresholds are on the 0-100 severity scale**, and the more permissive side's threshold applies to a conflict.
 - **Communication style:** the user's session has caveman mode active (terse replies). Files and docs are written in normal prose.

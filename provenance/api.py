@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -945,6 +946,18 @@ def healthz() -> dict:
     return {"ok": STATE.engine is not None}
 
 
+APP = WEB / "app"  # built React UI (frontend/, `npm run build`); committed so pip and Docker need no Node
+if (APP / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=APP / "assets"), name="assets")
+
+
 @app.get("/")
 def index() -> FileResponse:
+    page = APP / "index.html"
+    return FileResponse(page if page.exists() else WEB / "index.html")
+
+
+@app.get("/classic")
+def classic() -> FileResponse:
+    """The earlier single-file UI, kept as a fallback."""
     return FileResponse(WEB / "index.html")

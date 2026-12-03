@@ -6,3 +6,4 @@ reports
 *.egg-info
 benchmarks
 .git
+frontend/node_modules
