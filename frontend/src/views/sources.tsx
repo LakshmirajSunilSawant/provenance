@@ -48,18 +48,28 @@ export function SourcesView() {
           <Table className="mt-3" head={["Source", "Owner", "Type", "Sensitivity", "Open", "Threshold", "Decay", ""]}>
             {shown.map((r) => (
               <tr key={r.id}>
-                <td className="font-medium">{r.title}{r.language && r.language !== "en" ? <Badge className="ml-1.5">{r.language}</Badge> : null}</td>
-                <td className="whitespace-nowrap">{r.owner_team}</td><td>{r.type}</td><td>{r.sensitivity}</td>
-                <td className="text-right">{r.open_conflicts ? <Badge tone="rose">{r.open_conflicts}</Badge> : ""}</td>
-                <td><label className="sr-only" htmlFor={`th-${r.id}`}>Severity threshold for {r.title}</label>
-                  <input id={`th-${r.id}`} type="number" min={0} max={100} step={5} defaultValue={r.severity_threshold || 0} disabled={demo}
-                    onChange={(e) => setThreshold(r.id, +e.target.value)} className="h-9 w-[72px] rounded-lg bg-surface px-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--accent-600)]" /></td>
-                <td className="min-w-[220px] text-[12.5px]">{r.stale ? <><Badge tone="amber">stale</Badge> <span className="text-muted-foreground">{r.decay_reasons.join(" · ")}</span></> : <span className="text-faint">fresh</span>}</td>
-                <td><Button size="sm" onClick={() => showImpact(r.id)}>Impact</Button></td>
+                <td className="min-w-[200px] font-medium">{r.title}{r.language && r.language !== "en" ? <Badge className="ml-1.5">{r.language}</Badge> : null}</td>
+                <td className="min-w-[130px]">{r.owner_team}</td>
+                <td className="whitespace-nowrap">{r.type}</td>
+                <td className="whitespace-nowrap">{r.sensitivity}</td>
+                <td className="text-center">{r.open_conflicts ? <Badge tone="rose">{r.open_conflicts}</Badge> : <span className="text-faint">0</span>}</td>
+                <td>
+                  <label className="sr-only" htmlFor={`th-${r.id}`}>Severity threshold for {r.title}, 0 to 100</label>
+                  <input id={`th-${r.id}`} type="number" inputMode="numeric" min={0} max={100} step={5} defaultValue={r.severity_threshold || 0} disabled={demo}
+                    title="Hide conflicts below this severity (0 to 100)"
+                    onChange={(e) => setThreshold(r.id, +e.target.value)}
+                    className="h-8 w-[58px] rounded-lg bg-surface px-2 text-center tabular-nums outline-none [appearance:textfield] focus-visible:shadow-[0_0_0_2px_var(--accent-600)] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none" />
+                </td>
+                <td className="min-w-[240px] max-w-[360px] text-[12.5px]">
+                  {r.stale ? (
+                    <span className="flex items-start gap-2"><Badge tone="amber" className="flex-none">stale</Badge><span className="line-clamp-2 text-muted-foreground" title={r.decay_reasons.join(" · ")}>{r.decay_reasons.join(" · ")}</span></span>
+                  ) : <Badge tone="accent">fresh</Badge>}
+                </td>
+                <td className="text-right"><Button size="sm" onClick={() => showImpact(r.id)}>Impact</Button></td>
               </tr>
             ))}
           </Table>
-        ) : <Empty className="mt-3 shadow-none">No sources.</Empty>}
+        ) : <Empty className="mt-3 bg-surface shadow-none">No sources.</Empty>}
       </Card>
       {impact ? (
         <motion.div id="impact" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ease: E_OUT, duration: 0.5 }}>

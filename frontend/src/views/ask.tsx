@@ -74,12 +74,12 @@ export function AskView() {
           {busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
         </button>
       </motion.form>
-      <div className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-2">
+      <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2.5">
         {ents.map((e) => {
           const s = e.type === "service" ? `Which team owns ${e.name}?` : `What is the ${e.name}?`;
-          return <button key={e.name} type="button" onClick={() => { setQ(s); ask(s); }} className="focus-ring cursor-pointer rounded-full bg-card px-3.5 py-1.5 text-[13px] font-medium shadow-[inset_0_0_0_1.5px_var(--line)] hover:bg-accent-soft">{e.name}</button>;
+          return <button key={e.name} type="button" onClick={() => { setQ(s); ask(s); }} className="focus-ring min-h-10 cursor-pointer rounded-full bg-card px-4 py-2 text-[14px] font-medium shadow-[inset_0_0_0_1.5px_var(--line)] transition-colors hover:bg-accent-soft">{e.name}</button>;
         })}
-        <label className="ml-1 inline-flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
+        <label className="ml-1 inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 text-[14px] text-muted-foreground">
           <input type="checkbox" checked={stream} onChange={(e) => setStream(e.target.checked)} className="accent-[var(--a)]" /> Stream
         </label>
       </div>

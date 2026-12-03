@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { LoaderCircle, Play, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Check, LoaderCircle, Play, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Badge, TypeBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { Empty, KV, Loading, PageHead, Table } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
+import { RoleGate } from "@/components/shell";
 import { api, post } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
@@ -14,6 +15,10 @@ import { E_OUT } from "@/lib/motion";
 import { humanize, pct } from "@/lib/utils";
 
 export function QualityView() {
+  return <RoleGate roles={["admin", "ml", "auditor", "owner"]} as="Morgan Admin"><Quality /></RoleGate>;
+}
+
+function Quality() {
   const { demo, is } = useSession();
   const toast = useToast();
   const { data, loading, reload } = useLoad(async () => {
@@ -56,7 +61,7 @@ export function QualityView() {
           <p className="text-[13.5px] opacity-80">Synthetic benchmark: shows the pipeline works on planted conflict types, not on a real corpus.</p>
         </div>
         <ul className="flex flex-wrap gap-1" aria-label="Gate results">
-          {gates.map(([k, g]) => <li key={k} title={`${humanize(k)}: ${g.pass ? "pass" : "fail"}`} className={`h-4 w-4 rounded-[4px] ${g.pass ? "bg-[#eef6f1]" : "bg-rose"}`} />)}
+          {gates.map(([k, g]) => <li key={k} title={`${humanize(k)}: ${g.pass ? "pass" : "fail"}`} className={`grid h-5 w-5 place-items-center rounded-[5px] ${g.pass ? "bg-[#eef6f1] text-[#0b3a22]" : "bg-rose text-white"}`}>{g.pass ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}<span className="sr-only">{humanize(k)}: {g.pass ? "pass" : "fail"}</span></li>)}
         </ul>
       </motion.div>
 

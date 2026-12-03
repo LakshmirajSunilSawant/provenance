@@ -11,7 +11,7 @@
   --card: #fdfdfc;
   --foreground: #131a15;
   --muted-foreground: #626b65;
-  --faint: #6c756f;
+  --faint: #5f6862;
   --border: #e1e6e2;
   --hatch: #8d9a92;
   --accent-950: color-mix(in srgb, var(--a) 46%, #000);
@@ -39,7 +39,7 @@
   --card: #172019;
   --foreground: #e7eee9;
   --muted-foreground: #9ba69f;
-  --faint: #8d9891;
+  --faint: #9ba59e;
   --border: #243029;
   --hatch: #5f6d65;
   --accent-text: var(--accent-400);

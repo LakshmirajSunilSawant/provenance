@@ -78,7 +78,7 @@ function Rules() {
                 </tr>
               ))}
             </Table>
-          ) : <Empty className="mt-3 py-8 shadow-none">No rules yet.</Empty>}
+          ) : <Empty className="mt-3 py-8 bg-surface shadow-none">No rules yet.</Empty>}
         </Card>
         <Card className="xl:col-span-2" label="Feedback queue">
           <CardTitle>Feedback queue</CardTitle>
@@ -94,7 +94,7 @@ function Rules() {
                 </tr>
               ))}
             </Table>
-          ) : <Empty className="mt-3 py-8 shadow-none">Empty. Mark a conflict “Not a conflict” in the Inbox to add one.</Empty>}
+          ) : <Empty className="mt-3 py-8 bg-surface shadow-none">Empty. Mark a conflict “Not a conflict” in the Inbox to add one.</Empty>}
         </Card>
       </div>
     </>
@@ -221,7 +221,7 @@ function Ops() {
                 <tr key={x.id}><td className="font-mono text-xs">{x.id}</td><td><Badge tone="amber">{x.root_cause}</Badge></td><td>{x.description}</td><td><Button size="sm" onClick={() => mkCase(x.id)}>Make benchmark case</Button></td></tr>
               ))}
             </Table>
-          ) : <Empty className="mt-3 py-8 shadow-none">No open failures.</Empty>}
+          ) : <Empty className="mt-3 py-8 bg-surface shadow-none">No open failures.</Empty>}
         </Card>
         {ing ? (
           <Card className="xl:col-span-2" label="Ingestion">

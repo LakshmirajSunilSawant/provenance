@@ -23,7 +23,7 @@ export const NAV_GROUPS: { id: string; label: string; items: NavItem[] }[] = [
     { id: "audit", label: "Audit", icon: ScrollText, roles: ["admin", "auditor"], as: "Riley Auditor" },
   ] },
   { id: "mon", label: "Monitoring", items: [
-    { id: "quality", label: "Quality", icon: ChartNoAxesColumn },
+    { id: "quality", label: "Quality", icon: ChartNoAxesColumn, roles: ["admin", "ml", "auditor", "owner"], as: "Morgan Admin" },
     { id: "ops", label: "Operations", icon: Gauge, roles: ["admin", "ml", "auditor"], as: "Morgan Admin" },
   ] },
   { id: "gen", label: "General", items: [{ id: "settings", label: "Settings", icon: Settings }] },
@@ -46,7 +46,7 @@ function useAllowed() {
 }
 
 export function Sidebar() {
-  const { view, go, user, users } = useSession();
+  const { view, go, user, users, is } = useSession();
   const allowed = useAllowed();
   const reduce = useReducedMotion();
   const [scope, run] = useAnimate<HTMLSpanElement>();
@@ -68,15 +68,15 @@ export function Sidebar() {
   const total = users.reduce((s, u) => s + (u.roles.includes("owner") ? u.open_conflicts : 0), 0);
   return (
     <motion.aside aria-label="Primary" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7, ease: E_OUT }}
-      className="scroll-thin hidden h-full w-[236px] flex-none flex-col overflow-y-auto overscroll-contain rounded-[26px] bg-surface pb-[18px] pt-[22px] lg:flex xl:w-[256px]">
+      className="hidden h-full w-[236px] flex-none flex-col overflow-hidden rounded-[26px] bg-surface pb-4 pt-[22px] lg:flex xl:w-[256px]">
       <div className="flex items-center gap-3 px-[26px]">
         <Logo className="h-10 w-10 text-accent" />
         <span className="truncate text-[22px] font-semibold tracking-[-0.03em]">Provenance</span>
       </div>
-      <div className="relative mt-6">
+      <div className="scroll-thin relative mt-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3">
         <span ref={scope} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[1] h-10 w-[5px] origin-center rounded-r-md bg-accent opacity-0" />
         {NAV_GROUPS.map((g, gi) => (
-          <nav key={g.id} aria-labelledby={`nav-${g.id}`} className={gi ? "mt-4" : ""}>
+          <nav key={g.id} aria-labelledby={`nav-${g.id}`} className={gi ? "mt-3.5" : ""}>
             <p id={`nav-${g.id}`} className="px-7 pb-2 text-xs font-medium uppercase tracking-[0.06em] text-faint">{g.label}</p>
             <ul>
               {g.items.map((n) => {
@@ -85,7 +85,7 @@ export function Sidebar() {
                   <li key={n.id}>
                     <button ref={(el) => { refs.current[n.id] = el; }} type="button" aria-current={on ? "page" : undefined} onClick={() => go(n.id)}
                       title={ok ? undefined : `Switch to ${n.as} to use this`}
-                      className={cn("relative flex w-full cursor-pointer items-center gap-3.5 px-7 py-[9px] text-left text-[15.5px] transition-colors duration-200 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent-600)]",
+                      className={cn("relative flex w-full cursor-pointer items-center gap-3.5 px-7 py-2 text-left text-[15px] transition-colors duration-200 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent-600)]",
                         on ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>
                       <Icon className={cn("h-[21px] w-[21px] flex-none transition-colors", on && "text-accent")} strokeWidth={1.7} />
                       {n.label}
@@ -101,19 +101,19 @@ export function Sidebar() {
           </nav>
         ))}
       </div>
-      <div className="swirl mx-[18px] mt-auto rounded-[20px] px-4 pb-4 pt-[18px]">
+      {is("owner", "admin", "auditor") ? <div className="swirl mx-4 mt-2 flex-none rounded-[20px] p-4">
         <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[#eef6f1] text-[#071a10]"><Flag className="h-[14px] w-[14px]" strokeWidth={2} /></span>
-        <p className="mt-3 max-w-[10em] text-[19px] leading-[1.15] tracking-[-0.02em]">
-          {mine ? `${mine} conflict${mine === 1 ? "" : "s"} need you` : "Nothing waiting on you"}
+        <p className="mt-2.5 text-[17px] font-medium leading-[1.2] tracking-[-0.02em] [text-wrap:balance]">
+          {mine ? `${mine} conflict${mine === 1 ? "" : "s"} need you` : "All clear for you"}
         </p>
-        <p className="mt-1.5 text-xs text-[color-mix(in_srgb,#fff_70%,var(--a))]">{total} open across all owners</p>
+        <p className="mt-1 text-xs text-[color-mix(in_srgb,#fff_80%,var(--a))]">{total.toLocaleString("en-US")} open across all owners</p>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgb(238_246_241/0.18)]">
           <motion.div className="h-full origin-left rounded-full bg-[#eef6f1]" initial={{ scaleX: 0 }} animate={{ scaleX: total ? Math.min(1, mine / total) : 0 }} transition={{ duration: 1, ease: E_OUT, delay: 0.6 }} />
         </div>
-        <button type="button" onClick={() => go("inbox")} className="mt-5 block w-full cursor-pointer rounded-full bg-accent-800 p-2.5 text-center text-[13.5px] font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_#eef6f1]">
+        <button type="button" onClick={() => go("inbox")} className="mt-4 block w-full cursor-pointer rounded-full bg-accent-800 p-2 text-center text-[13.5px] font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_#eef6f1]">
           Open inbox
         </button>
-      </div>
+      </div> : null}
     </motion.aside>
   );
 }
@@ -191,12 +191,12 @@ export function TopBar() {
     <motion.header initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: E_OUT, delay: 0.08 }}
       className="relative z-30 flex items-center gap-2 rounded-[22px] bg-surface p-2.5 sm:gap-3 sm:rounded-[26px] sm:px-4 sm:py-3">
       <span className="grid h-11 w-11 flex-none place-items-center lg:hidden"><Logo className="h-9 w-9 text-accent" /><span className="sr-only">Provenance</span></span>
-      <form role="search" className="relative min-w-0 flex-1 sm:max-w-[420px]"
+      <form role="search" className={cn("relative min-w-0 flex-1 sm:max-w-[420px]", view === "ask" && "invisible")} aria-hidden={view === "ask" || undefined}
         onSubmit={(e) => { e.preventDefault(); if (q.trim()) { go("ask", { question: q.trim() }); setQ(""); } }}>
         <label htmlFor="global-ask" className="sr-only">Ask a question about your company knowledge</label>
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2" aria-hidden="true" />
         <input id="global-ask" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
-          placeholder={view === "ask" ? "Ask another question" : "Ask anything, e.g. laptop refresh cycle"}
+          placeholder="Ask anything, e.g. laptop refresh cycle"
           className="h-11 w-full rounded-full bg-card pl-11 pr-4 text-[15px] outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_3px_var(--surface),0_0_0_5px_var(--accent-600)] sm:h-12 sm:pl-12" />
       </form>
       <div className="ml-auto flex items-center gap-1.5 sm:gap-3">

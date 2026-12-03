@@ -23,13 +23,13 @@ export function EntitiesView() {
     <>
       <PageHead title="Entities" sub="Every claim about a policy, service, product or price, in date order. Red dots are claims in an open conflict." />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
-        <div className="grid gap-2.5 lg:sticky lg:top-0">
+        <div className="grid min-w-0 gap-2.5 lg:sticky lg:top-0">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" aria-hidden="true" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. laptop, payments-api" aria-label="Search entities"
               className="h-12 w-full rounded-full bg-card pl-11 pr-4 shadow-soft outline-none focus-visible:shadow-[0_0_0_2px_var(--accent-600)]" />
           </div>
-          <div className="scroll-thin grid gap-2 lg:max-h-[calc(100dvh-300px)] lg:overflow-y-auto lg:pr-1">
+          <div className="scroll-thin grid gap-2 overflow-x-hidden lg:max-h-[calc(100dvh-196px)] lg:overflow-y-auto lg:pb-1 lg:pr-1">
             {(data ?? []).map((e, i) => (
               <motion.button key={e.id} custom={i} variants={rowV} initial="hidden" animate="show" type="button" onClick={() => setSel(e.id)} aria-pressed={sel === e.id}
                 className={cn("focus-ring flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft", sel === e.id && "shadow-[inset_0_0_0_2px_var(--accent-600),var(--shadow)]")}>

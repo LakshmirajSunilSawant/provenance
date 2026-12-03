@@ -79,7 +79,7 @@ function Inbox() {
         <Board rows={rows} onOpen={(id) => { setConflict(id); setMode("list"); }} />
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,400px)_minmax(0,1fr)]">
-          <div className="scroll-thin grid gap-2.5 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-250px)] lg:overflow-y-auto lg:pb-2 lg:pr-1" role="listbox" aria-label="Conflicts">
+          <div className="scroll-thin grid gap-2.5 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-170px)] lg:overflow-y-auto lg:overflow-x-hidden lg:pb-2 lg:pr-1" role="listbox" aria-label="Conflicts">
             {rows.map((c, i) => <ConflictCard key={c.id} c={c} i={i} on={c.id === conflict} onClick={() => setConflict(c.id)} />)}
             {data.deferred.length ? (<><Eyebrow className="mt-4 px-1">Deferred · {data.deferred.length}</Eyebrow>
               {data.deferred.map((c) => <div key={c.id} className="flex items-center gap-2 rounded-2xl bg-card/60 p-3 text-[14px] shadow-[inset_0_0_0_1px_var(--border)]"><Clock className="h-4 w-4 text-faint" /><span className="truncate">{c.entity}</span><span className="ml-auto text-xs text-faint">until {c.defer_until.slice(0, 10)}</span></div>)}</>) : null}

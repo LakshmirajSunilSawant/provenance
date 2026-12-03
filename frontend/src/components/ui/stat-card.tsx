@@ -1,29 +1,39 @@
 import { ArrowUpRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { motion } from "motion/react";
 import { useCountUp } from "@/lib/hooks";
+import { cardV, E_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-/** Big-number card; `hero` gets the accent gradient. `decimals`/`suffix` format the count-up. */
-export function StatCard({ title, value, note, hero, decimals = 0, suffix = "", onOpen, className }: {
-  title: string; value: number | null; note?: string; hero?: boolean; decimals?: number; suffix?: string; onOpen?: () => void; className?: string;
+export const fmt = (n: number, decimals = 0) => n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
+/**
+ * Big-number card; `hero` gets the accent gradient. With `onOpen` the whole card is one button,
+ * and `action` names where it goes ("View inbox").
+ */
+export function StatCard({ title, value, note, hero, decimals = 0, suffix = "", onOpen, action, className }: {
+  title: string; value: number | null; note?: string; hero?: boolean; decimals?: number; suffix?: string;
+  onOpen?: () => void; action?: string; className?: string;
 }) {
   const v = useCountUp(value ?? 0);
-  return (
-    <Card lift className={cn("flex min-h-[150px] flex-col", hero && "hero", className)}>
-      <div className="flex items-start justify-between gap-2.5">
-        <h3 className="text-[15px] font-medium tracking-[-0.015em] sm:text-[16px]">{title}</h3>
-        {onOpen ? (
-          <button type="button" onClick={onOpen} aria-label={`Open ${title}`}
-            className={cn("focus-ring grid h-[34px] w-[34px] flex-none cursor-pointer place-items-center rounded-full transition-[transform,background-color,color] duration-300 hover:rotate-45",
-              hero ? "bg-[#f1f8f3] text-accent-950 hover:bg-accent-400" : "shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-foreground hover:text-card")}>
-            <ArrowUpRight className="h-[18px] w-[18px]" />
-          </button>
-        ) : null}
-      </div>
-      <p className="mb-2 mt-auto pt-3 text-[40px] font-semibold leading-none tracking-[-0.04em] sm:text-[46px]">
-        {value == null ? "—" : v.toFixed(decimals)}{value == null ? "" : suffix}
+  const body = (
+    <>
+      <h3 className="text-[15px] font-medium tracking-[-0.015em] sm:text-[16px]">{title}</h3>
+      <p className="mb-2 pt-5 text-[38px] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[44px]">
+        {value == null ? "—" : `${fmt(v, decimals)}${suffix}`}
       </p>
-      {note ? <p className={cn("text-[12.5px]", hero ? "text-[color-mix(in_srgb,#fff_72%,var(--a))]" : "text-muted-foreground")}>{note}</p> : null}
-    </Card>
+      {note ? <p className={cn("mb-3 text-[12.5px] leading-snug", hero ? "text-[color-mix(in_srgb,#fff_78%,var(--a))]" : "text-muted-foreground")}>{note}</p> : null}
+      {onOpen ? (
+        <span className={cn("mt-auto inline-flex translate-y-0 items-center gap-1 self-start rounded-full py-1 pl-3 pr-2 text-[12.5px] font-semibold transition-colors",
+          hero ? "bg-[rgb(255_255_255/0.14)] group-hover:bg-[rgb(255_255_255/0.24)]" : "bg-surface group-hover:bg-accent-soft group-hover:text-accent-text")}>
+          {action ?? "Open"}<ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-45" aria-hidden="true" />
+        </span>
+      ) : null}
+    </>
+  );
+  const cls = cn("group relative flex min-h-[156px] min-w-0 flex-col rounded-[20px] bg-card p-[18px] text-left shadow-soft sm:p-5", hero && "hero", className);
+  if (!onOpen) return <motion.section variants={cardV} className={cls}>{body}</motion.section>;
+  return (
+    <motion.button type="button" variants={cardV} onClick={onOpen} whileHover={{ y: -4, transition: { duration: 0.45, ease: E_OUT } }}
+      className={cn(cls, "focus-ring cursor-pointer")}>{body}</motion.button>
   );
 }

@@ -32,8 +32,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!us.find((u) => u.id === getToken())) { setToken(us[0].id); setUid(us[0].id); }
     });
   }, []);
-  useEffect(() => { refresh(); api("/v1/platform").then((p) => setDemo(!!p.demo_mode)).catch(() => {}); }, [refresh]);
-  useEffect(() => { if (uid) api<Me>("/v1/me").then(setMe).catch(() => setMe(null)); }, [uid]);
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { if (uid && users.length) api("/v1/platform").then((p) => setDemo(!!p.demo_mode)).catch(() => {}); }, [uid, users.length]);
+  useEffect(() => { if (uid && users.length) api<Me>("/v1/me").then(setMe).catch(() => setMe(null)); }, [uid, users.length]);
   useEffect(() => { const f = () => setView(fromHash()); window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
 
   const value = useMemo<Session>(() => ({
