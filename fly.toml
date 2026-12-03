@@ -1,0 +1,33 @@
+# Public demo on Fly.io. Deploy with: fly launch --no-deploy --copy-config, then fly deploy.
+# One machine only: engine state lives in process memory, so more instances would disagree.
+app = "provenance-demo"
+primary_region = "iad"
+
+[build]
+  dockerfile = "deploy/demo/Dockerfile"
+
+[env]
+  PROVENANCE_DEMO_MODE = "1"
+  PROVENANCE_LLM = "none"
+
+[[mounts]]
+  source = "provenance_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "120s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

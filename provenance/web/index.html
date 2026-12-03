@@ -110,6 +110,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   <label class="who"><span>Digest</span><select id="digest" aria-label="Notification digest frequency"><option value="daily">daily</option><option value="weekly">weekly</option><option value="off">off</option></select></label>
   <label class="who"><span>Acting as</span><select id="user" aria-label="Acting as user"></select></label>
 </header>
+<div id="demo" class="banner info" role="note" hidden style="margin:0;border-radius:0">Public demo on a synthetic corpus: every person, policy and number is made up. Switch users freely; uploads, connectors and admin configuration are turned off.</div>
 <main id="main" tabindex="-1"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -145,6 +146,7 @@ async function boot() {
   sel.onchange = () => { USER = sel.value; localStorage.setItem("prov-user", USER); SELECTED = null; loadPrefs(); render(); };
   $("#digest").onchange = async () => { try { await api("/v1/me/preferences", {method:"PUT", body: JSON.stringify({digest: $("#digest").value})}); toast("Digest preference saved"); } catch (e) { toast(e.message); } };
   loadPrefs();
+  api("/v1/platform").then(p => { $("#demo").hidden = !p.demo_mode; }).catch(() => {});
   document.querySelectorAll("nav button").forEach(b => b.onclick = () => { VIEW = b.dataset.view; location.hash = VIEW; SELECTED = null; render(); });
   render();
 }

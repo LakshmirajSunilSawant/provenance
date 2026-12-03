@@ -12,7 +12,7 @@ Every external service has an offline default, so the system and its test suite 
 pip install -e ".[platform,dev]"   # Python 3.11+. [llm] alone adds only the LLM clients
 python -m provenance eval          # benchmark v1, dev and hidden splits, all gates, baselines, ablations
 python -m provenance serve         # http://127.0.0.1:8000 (loads a 500-document corpus and runs the gates)
-python -m pytest -q                # 103 tests; the Postgres and Qdrant tests skip when those services are down
+python -m pytest -q                # 104 tests; the Postgres and Qdrant tests skip when those services are down
 ```
 
 In the UI, use **Acting as** (top right) to switch between owners, `Morgan Admin`, `Riley Auditor` and `Sam Employee`.
@@ -55,6 +55,23 @@ PROVENANCE_EMBEDDINGS=bge PROVENANCE_RERANKER=cross-encoder \
 python -m provenance serve
 ```
 
+### Public demo deployment
+
+`deploy/demo/Dockerfile` builds a 480 MB image with offline components only (no PyTorch, no models, no LLM key). It serves the synthetic corpus from SQLite, using about 140 MB of RAM. After the first start it restores from the database in about 3 seconds instead of rebuilding the corpus. `fly.toml` deploys it to Fly.io:
+
+```bash
+fly auth login
+fly launch --no-deploy --copy-config --name <your-app-name>
+fly volumes create provenance_data --size 1
+fly deploy
+```
+
+The image sets `PROVENANCE_DEMO_MODE=1`. Development auth lets any visitor act as any user, so demo mode refuses the routes that touch the server or its configuration: folder and repository connectors, uploads, document and source writes, webhooks (which would make the server call arbitrary URLs), benchmark runs, thresholds and admin settings. Decisions, suppression rules, feedback and Q&A stay on, because they are what the demo shows, and the data is synthetic. Run exactly one machine: engine state lives in process memory.
+
+Do not put real documents behind demo mode. For real data, set `PROVENANCE_DEV_AUTH=0` and put an OIDC proxy in front (see Auth below).
+
+Vercel and other serverless hosts do not fit: the server is long-running and stateful, and the full image is 3.2 GB.
+
 ## Configuration
 
 Settings come from environment variables (`provenance/platform/config.py`). Unset means the offline default.
@@ -74,6 +91,7 @@ Settings come from environment variables (`provenance/platform/config.py`). Unse
 | `PROVENANCE_MCP_SERVERS` | unset | External MCP servers the agent may call |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (spans stay in memory) | OTLP/HTTP collector, for example Jaeger |
 | `PROVENANCE_DEV_AUTH` | `1` | `0` disables the development bearer-token auth |
+| `PROVENANCE_DEMO_MODE` | `0` | `1` for a public demo: refuses connectors, uploads, webhooks, benchmark runs and configuration changes |
 | `PROVENANCE_EVAL_ON_START` | unset | `1` runs the release gates when the server starts |
 | `PROVENANCE_RESTORE` | `1` | With a file or Postgres `PROVENANCE_DB` that already holds a corpus, the server rebuilds its state from the database instead of the generated corpus. `0` disables |
 | `PROVENANCE_EXTRACTOR` | `rules` | `llm` (structured-output extraction per section) or `hybrid` (rules, plus the LLM for sentences the rules missed) |

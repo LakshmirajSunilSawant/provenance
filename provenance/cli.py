@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         import os
         import uvicorn
         os.environ.setdefault("PROVENANCE_SEED", str(args.seed))
-        print(f"Provenance on http://{args.host}:{args.port}  (loading benchmark corpus seed {args.seed} and running gates...)")
+        print(f"Provenance on http://{args.host}:{args.port}  (restoring from PROVENANCE_DB, or loading benchmark corpus seed {args.seed})")
         uvicorn.run("provenance.api:app", host=args.host, port=args.port, log_level="warning")
         return 0
     return 2

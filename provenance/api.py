@@ -127,6 +127,31 @@ app = FastAPI(title="Provenance", version="1.0.0", lifespan=lifespan,
               description="Finds where company knowledge disagrees with itself and routes each conflict to its owners.")
 
 
+# ----------------------------------------------------------------------- public demo mode
+# PROVENANCE_DEMO_MODE=1 is for a public deployment of the synthetic corpus. Development auth
+# lets any visitor act as any user, so routes that touch the server (filesystem connectors,
+# uploads, outbound webhooks), burn CPU (benchmark runs) or change configuration are refused.
+# Decisions, suppression rules, feedback and Q&A stay on: they are the demo, and the data is synthetic.
+DEMO_BLOCKED: tuple[tuple[str, str], ...] = (
+    ("POST", "/v1/connectors/"), ("POST", "/v1/uploads"), ("POST", "/v1/documents"), ("POST", "/v1/sources"),
+    ("PUT", "/v1/sources/"), ("POST", "/v1/webhooks"), ("POST", "/v1/benchmarks/runs"), ("POST", "/v1/admin/"),
+    ("PUT", "/v1/admin/"),
+)
+
+
+def demo_mode() -> bool:
+    return os.environ.get("PROVENANCE_DEMO_MODE", "0") == "1"
+
+
+@app.middleware("http")
+async def _demo_guard(request, call_next):
+    if demo_mode():
+        path, method = request.url.path, request.method
+        if any(method == m and path.startswith(p) for m, p in DEMO_BLOCKED):
+            return JSONResponse({"detail": "disabled in the public demo (PROVENANCE_DEMO_MODE=1)"}, status_code=403)
+    return await call_next(request)
+
+
 def eng() -> Engine:
     if STATE.engine is None:
         STATE.load_demo(evaluate_now=False)
@@ -385,6 +410,7 @@ def platform_info(user: User = Depends(current_user)) -> dict:
             "judge": e.judge.version, "web_research": bool(STATE.agent and STATE.agent.web.enabled),
             "web_allowlist": s.web_allowlist, "sql_agent": bool(STATE.agent and STATE.agent.sql),
             "otlp": bool(os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")),
+            "demo_mode": demo_mode(),
             "circuit_breakers": {k: v.state for k, v in _BREAKERS.items()}}
 
 

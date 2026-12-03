@@ -22,7 +22,7 @@ About 10,000 lines of Python in `provenance/` and `tests/`. Git: private GitHub 
 ## Commands
 
 ```bash
-.venv/Scripts/python -m pytest -q             # 103 tests. Postgres/Qdrant tests are skipped if the containers are down
+.venv/Scripts/python -m pytest -q             # 104 tests. Postgres/Qdrant tests are skipped if the containers are down
 .venv/Scripts/python -m provenance eval       # benchmark: seed 7 (dev) and seed 1337 (hidden), with all gates
 .venv/Scripts/python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333 --json reports/results.json --markdown reports/results.md
 .venv/Scripts/python -m provenance serve      # UI + API on :8000. Switch users in the top-right "Acting as" menu
@@ -88,6 +88,7 @@ All PRD features are implemented. What remains needs things this machine does no
 1. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
 2. A real pilot corpus for benchmark v2, labelled with `docs/labelling-guidelines.md`.
 3. Test the S3 snapshot backend against MinIO.
+4. Deploy the public demo (prepared 2026-12-03, not deployed): `deploy/demo/Dockerfile` (480 MB, offline components, ~140 MB RAM, verified locally with Docker) and `fly.toml`. `flyctl` is not installed and needs the user's Fly account (`fly auth login`). Demo mode (`PROVENANCE_DEMO_MODE=1`) blocks connectors, uploads, document/source writes, webhooks, benchmark runs and admin configuration. Vercel was ruled out (stateful server, single instance).
 
 ## Known caveats to keep stating honestly
 

@@ -551,3 +551,23 @@ def test_online_metrics_and_change_impact():
     titles = {d["title"] for d in imp["downstream_documents"]}
     assert "Employee Handbook" in titles and any(d["redacted"] for d in imp["downstream_documents"])
     assert imp["answers_last_days"] >= 1
+
+
+def test_demo_mode_blocks_server_side_routes(client, monkeypatch):
+    c, eng = client
+    monkeypatch.setenv("PROVENANCE_DEMO_MODE", "1")
+    files = {"file": ("memo.md", b"# Memo\n\nThe laptop refresh cycle is 6 years.\n", "text/markdown")}
+    blocked = [c.post("/v1/uploads", headers=H("admin"), files=files),
+               c.post("/v1/connectors/folder", headers=H("admin"), json={"path": "."}),
+               c.post("/v1/connectors/repository", headers=H("admin"), json={"path": ".", "name": "x"}),
+               c.post("/v1/webhooks", headers=H("admin"), json={"url": "http://169.254.169.254/", "secret": "s"}),
+               c.post("/v1/benchmarks/runs", headers=H("admin"), json={"seed": 1}),
+               c.put("/v1/sources/travel/threshold", headers=H("alice"), json={"threshold": 50}),
+               c.put("/v1/admin/severity-weights", headers=H("admin"), json={"weights": {}})]
+    assert all(r.status_code == 403 and "demo" in r.json()["detail"] for r in blocked)
+    cid = find(eng, "laptop")[0].id
+    owner = eng.conflicts[cid].owners[0]
+    assert c.post(f"/v1/conflicts/{cid}/decisions", headers=H(owner), json={"action": "defer"}).status_code == 200
+    assert c.get("/v1/platform", headers=H("emp")).json()["demo_mode"] is True
+    monkeypatch.setenv("PROVENANCE_DEMO_MODE", "0")
+    assert c.post("/v1/uploads", headers=H("bob"), files=files, data={"owner_team": "IT"}).status_code == 200
