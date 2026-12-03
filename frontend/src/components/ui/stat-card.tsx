@@ -31,9 +31,9 @@ export function StatCard({ title, value, note, hero, decimals = 0, suffix = "", 
     </>
   );
   const cls = cn("group relative flex min-h-[156px] min-w-0 flex-col rounded-[20px] bg-card p-[18px] text-left shadow-soft sm:p-5", hero && "hero", className);
-  if (!onOpen) return <motion.section variants={cardV} className={cls}>{body}</motion.section>;
+  if (!onOpen) return <motion.section variants={cardV} initial="hidden" animate="show" className={cls}>{body}</motion.section>;
   return (
-    <motion.button type="button" variants={cardV} onClick={onOpen} whileHover={{ y: -4, transition: { duration: 0.45, ease: E_OUT } }}
+    <motion.button type="button" variants={cardV} initial="hidden" animate="show" onClick={onOpen} whileHover={{ y: -4, transition: { duration: 0.45, ease: E_OUT } }}
       className={cn(cls, "focus-ring cursor-pointer")}>{body}</motion.button>
   );
 }

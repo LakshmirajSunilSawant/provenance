@@ -109,7 +109,7 @@ export function AskView() {
                   </div>
                 ) : null}
                 {ans?.degraded ? <Alert tone="amber" className="mb-4">Generation unavailable: showing the grounded retrieval answer.</Alert> : null}
-                <p className="text-[18px] leading-[1.6] tracking-[-0.01em]" aria-live="polite">{ans?.answer ?? live}{busy ? <span className="ml-0.5 inline-block h-5 w-1.5 animate-pulse rounded-full bg-accent align-middle" /> : null}</p>
+                <div aria-live="polite"><AnswerText text={ans?.answer ?? live} />{busy ? <span className="ml-0.5 inline-block h-5 w-1.5 animate-pulse rounded-full bg-accent align-middle" /> : null}</div>
                 {ans ? (
                   <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
                     <Badge tone={ans.verified ? "accent" : "rose"}>Verifier {ans.verified ? "passed" : "rejected"}</Badge>
@@ -190,5 +190,25 @@ function ReportDialog({ question, ans, onClose }: { question: string; ans: Recor
       <Field label="What was wrong, and what did you expect?"><Textarea value={d} onChange={(e) => setD(e.target.value)} /></Field>
       <div className="flex justify-end gap-2.5"><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!d.trim()} onClick={send}>Send report</Button></div>
     </Dialog>
+  );
+}
+
+/** Sentences become paragraphs; a sentence listing several sources ("A says x; B says y; ...") becomes a list. */
+function AnswerText({ text }: { text: string }) {
+  const sentences = text.split(/(?<=[.?!])\s+(?=[A-Z"“(])/).map((t) => t.trim()).filter(Boolean);
+  return (
+    <div className="grid gap-3 text-[17px] leading-[1.6] tracking-[-0.01em]">
+      {sentences.map((t, i) => {
+        const parts = t.replace(/\.$/, "").split(/;\s+/);
+        if (parts.length >= 3) return (
+          <ul key={i} className="grid gap-1.5 rounded-2xl bg-surface p-4 text-[15px] leading-[1.5]">
+            {parts.map((x, j) => <li key={j} className="flex gap-2.5"><span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 flex-none rounded-full bg-accent-600" />{x}</li>)}
+          </ul>
+        );
+        const label = t.match(/^(Open conflicts?|Owners deciding|Not in dispute):\s*(.*)$/);
+        if (label) return <p key={i} className="text-[15px] text-muted-foreground"><b className="font-semibold text-foreground">{label[1]}:</b> {label[2]}</p>;
+        return <p key={i} className={i === 0 ? "font-medium" : undefined}>{t}</p>;
+      })}
+    </div>
   );
 }

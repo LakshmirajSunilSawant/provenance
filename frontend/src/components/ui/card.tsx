@@ -7,6 +7,8 @@ export function Card({ children, className, label, lift, style }: { children: Re
   return (
     <motion.section
       variants={cardV}
+      initial="hidden"
+      animate="show"
       aria-label={label}
       style={style}
       whileHover={lift ? { y: -4, transition: { duration: 0.45, ease: E_OUT } } : undefined}
