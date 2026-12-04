@@ -27,7 +27,7 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
       - run: pip install -e ".[platform,ingest,dev]"
-      - name: Unit, journey, platform and integration tests (includes release gates on dev + hidden split)
+      - name: Unit, journey, platform and integration tests (includes release gates on seeds 7 and 1337)
         run: pytest -q
       - name: Full evaluation with baselines, ablations and production retrieval
         run: python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333 --json results.json --markdown results.md
