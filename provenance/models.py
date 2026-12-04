@@ -56,6 +56,7 @@ class User:
     roles: list[str] = field(default_factory=lambda: ["owner"])  # owner | admin | auditor | ml | steward
     team: str = ""
     digest: str = "daily"          # CF-13: daily | weekly digests for non-urgent conflicts
+    email: str = ""                # matched against the sign-in proxy's header in proxy auth mode
 
 
 @dataclass

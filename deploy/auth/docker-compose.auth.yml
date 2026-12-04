@@ -1,0 +1,56 @@
+# Sign-in for a private deployment: oauth2-proxy (OIDC: Google Workspace, Microsoft Entra ID, Okta,
+# Keycloak...) in front of the app. Use it on top of the main file:
+#
+#   docker compose -f docker-compose.yml -f deploy/auth/docker-compose.auth.yml up -d
+#
+# What it changes:
+# * The app's port is no longer published. People reach it only through the proxy on :4180
+#   (put HTTPS in front of that: a load balancer, Caddy or your ingress).
+# * The app runs with PROVENANCE_AUTH=proxy and trusts the identity header only from the proxy's
+#   fixed address on a private network. Other containers can reach the app, but their requests
+#   are refused, so nothing but the proxy can claim to be someone.
+# * Users come from deploy/auth/users.yaml (copy users.example.yaml). Unknown people are refused
+#   unless PROVENANCE_AUTO_PROVISION=1, which adds them as employees.
+#
+# Needs in .env: OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OAUTH2_COOKIE_SECRET
+# (python -c "import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"),
+# ALLOWED_EMAIL_DOMAIN and PUBLIC_URL (for example https://provenance.example.com).
+# Register ${PUBLIC_URL}/oauth2/callback as the redirect URI with your identity provider.
+
+services:
+  app:
+    ports: !reset []
+    environment:
+      PROVENANCE_AUTH: proxy
+      PROVENANCE_PROXY_TRUSTED: 172.30.0.10/32
+      PROVENANCE_USER_DIRECTORY: /config/users.yaml
+      PROVENANCE_AUTO_PROVISION: ${PROVENANCE_AUTO_PROVISION:-0}
+      PROVENANCE_EVAL_ON_START: "0"
+    volumes: ["./deploy/auth/users.yaml:/config/users.yaml:ro"]
+    networks: [default, edge]
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.7.1
+    command:
+      - --provider=oidc
+      - --oidc-issuer-url=${OIDC_ISSUER_URL}
+      - --client-id=${OIDC_CLIENT_ID}
+      - --client-secret=${OIDC_CLIENT_SECRET}
+      - --cookie-secret=${OAUTH2_COOKIE_SECRET}
+      - --cookie-secure=true
+      - --email-domain=${ALLOWED_EMAIL_DOMAIN}
+      - --redirect-url=${PUBLIC_URL}/oauth2/callback
+      - --http-address=0.0.0.0:4180
+      - --upstream=http://app:8000
+      - --pass-user-headers=true          # sets X-Forwarded-Email, replacing anything the browser sent
+      - --reverse-proxy=true
+      - --skip-provider-button=true
+    ports: ["4180:4180"]
+    networks:
+      edge: {ipv4_address: 172.30.0.10}
+    depends_on: [app]
+
+networks:
+  edge:
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]

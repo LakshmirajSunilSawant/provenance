@@ -1,4 +1,5 @@
-"""Command line: generate, eval, compare, release, serve, mcp, warehouse, ingest, codecheck, benchmark-v2."""
+"""Command line: generate, eval, eval-docs, compare, release, serve, mcp, warehouse, ingest, codecheck, benchmark-v2,
+audit-verify."""
 from __future__ import annotations
 
 import argparse
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--docs", type=int, default=500)
     g.add_argument("--out", default="benchmarks")
     e = sub.add_parser("eval", help="run the full evaluation and gates")
-    e.add_argument("--seed", type=int, action="append", help="seeds to evaluate (default: 7 dev, 1337 hidden)")
+    e.add_argument("--seed", type=int, action="append", help="seeds to evaluate (default: 7, used for tuning, and 1337; both draw on the same templates)")
     e.add_argument("--no-ablations", action="store_true")
     e.add_argument("--json", help="write full results JSON here")
     e.add_argument("--markdown", help="write a markdown report here")
@@ -97,6 +98,12 @@ def main(argv: list[str] | None = None) -> int:
     bv = sub.add_parser("benchmark-v2", help="export anonymised pilot labels (decisions, accepted feedback, failure cases)")
     bv.add_argument("--db", default="data/provenance.db")
     bv.add_argument("--out", default="benchmarks/v2.json")
+    ed = sub.add_parser("eval-docs", help="score detection on a labelled folder of documents people wrote")
+    ed.add_argument("folder", nargs="?", default="evaluation/handwritten-v1")
+    ed.add_argument("--json", help="write the full report JSON here")
+    ed.add_argument("--markdown", help="write a markdown report here")
+    av = sub.add_parser("audit-verify", help="recompute the hash chains of the decision and audit logs")
+    av.add_argument("--db", default="data/provenance.db")
     s = sub.add_parser("serve", help="run the API and web UI")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
@@ -217,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             results.append(r)
             ok &= r["release_ok"]
             d = r["detection"]["overall"]
-            split = "dev" if seed == 7 else "hidden" if seed == 1337 else "custom"
+            split = "seed 7, tuning" if seed == 7 else "seed 1337, same templates" if seed == 1337 else "custom"
             print(f"[{r['benchmark']} {split}] precision {d['precision']:.3f} recall {d['recall']:.3f} f1 {d['f1']:.3f} "
                   f"hard-neg FPR {r['detection']['hard_negative_fpr']:.4f} ndcg@10 {r['ndcg_at_10']} "
                   f"blended {r['answer_safety']['blended_answers']} leaks {r['access_safety']['access_leaks']} "
@@ -235,6 +242,29 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.json).write_text(json.dumps(results, indent=1), encoding="utf-8")
         if args.markdown:
             Path(args.markdown).write_text("\n\n".join(report_markdown(r) for r in results), encoding="utf-8")
+        return 0 if ok else 1
+    if args.cmd == "eval-docs":
+        from .benchmark.evaluate import _commit
+        from .benchmark.external import evaluate_folder, report_markdown as ext_md
+        r = evaluate_folder(args.folder)
+        r["commit"] = _commit()
+        print(f"[{args.folder} @ {r['commit']}] precision {r['precision']:.3f} recall {r['recall']:.3f} f1 {r['f1']:.3f} "
+              f"(tp {r['tp']} fp {r['fp']} fn {r['fn']}); labelled statements with a claim "
+              f"{r['labelled_statements_with_a_claim']}; non-conflicts flagged {r['non_conflicts_flagged']}")
+        if args.json:
+            Path(args.json).write_text(json.dumps(r, indent=1, default=str), encoding="utf-8")
+        if args.markdown:
+            Path(args.markdown).write_text(f"Commit `{r['commit']}`.\n\n" + ext_md(r), encoding="utf-8")
+        return 0
+    if args.cmd == "audit-verify":
+        from .store import open_store
+        st = open_store(args.db)
+        ok = True
+        for t in ("decisions", "audit_log"):
+            v = st.verify_chain(t)
+            ok &= v["ok"]
+            print(f"{t}: {'ok' if v['ok'] else 'BROKEN at seq ' + str(v['first_bad_seq'])} "
+                  f"({v['checked']} chained rows, {v['legacy_unchained']} older unchained rows) head {v['head']}")
         return 0 if ok else 1
     if args.cmd == "serve":
         import os

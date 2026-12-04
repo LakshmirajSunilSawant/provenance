@@ -41,10 +41,17 @@ def _key(source: str, version: int, start: int) -> tuple:
 
 
 def _commit() -> str:
+    """The code version a result belongs to: short hash, plus "-dirty" when tracked files under
+    provenance/ differ from it (the numbers then belong to no commit). "unknown" outside git."""
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip() or "uncommitted"
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
+        if not head:
+            return "unknown"
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "provenance"],
+                               capture_output=True, text=True, timeout=5).stdout.strip()
+        return head + ("-dirty" if dirty else "")
     except Exception:
-        return "uncommitted"
+        return "unknown"
 
 
 @dataclass

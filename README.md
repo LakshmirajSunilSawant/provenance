@@ -2,17 +2,26 @@
 
 Provenance finds where a company's knowledge disagrees with itself (two policies with different limits, a runbook pointing at a retired service), routes each conflict to the owners of both sides with the evidence attached, and flags knowledge that has gone stale. Its Q&A surface never blends conflicting values: when an answer depends on an open conflict, it shows both values, the owners, and a link to the conflict.
 
-This repository implements every feature in the PRD, across all delivery phases: the conflict pipeline, a seeded benchmark, an evaluation harness with release gates, regression policy and red-team suite, the `/v1` API and a web UI, plus the Phase 3-4 and roadmap items (suggested resolutions, code-versus-documentation conflicts, change impact, multilingual documents, a self-hosted model path, severity tuning, the failure loop and benchmark v2). It also implements the EKIP platform layer the PRD specifies: a LangGraph agent, LangChain LLM clients (Anthropic or Vertex AI), Qdrant, PostgreSQL, BGE embeddings, a cross-encoder reranker, a read-only SQL agent, Tavily web research, an MCP server, OpenTelemetry tracing and Prometheus metrics, all packaged with Docker Compose.
-
 Every external service has an offline default, so the system and its test suite run with no accounts or network.
+
+## Where it stands
+
+**Proven.** The workflow is built and tested end to end: conflicts are routed to the owners of both sides, owners decide with an audit trail, answers never blend conflicting values, and access is enforced before anything is shown. The server is safe to run for one team: sign-in through an identity-aware proxy, sandboxed and rate-limited uploads, a readers-writer lock around the shared engine, and hash-chained, append-only decision and audit logs.
+
+**Not proven: detection quality on documents people write.** On the generated benchmark the pipeline scores 1.000 precision and 0.939 recall, but those documents come from the same sentence templates the rule-based extractor was built around. On 14 hand-written documents it finds **2 of 18 conflicts (recall 0.11)**, with no false positives. The cause is extraction: only 7 of the 36 labelled statements yield a claim at all ([evaluation/](evaluation/README.md), [reports/handwritten-v1.md](reports/handwritten-v1.md)). The LLM extractor is the intended fix, but it has never run against a real model, so its accuracy is unknown.
+
+**Core and experimental.** The core is the conflict pipeline, owner inbox, decisions, conflict-aware Q&A, access control, decay and the audit trail. Everything else works and is tested, but has not been tried on real data or a real model, and should be treated as **experimental**. That covers the LangGraph agent and every LLM path (judge, extractor, planner, text-to-SQL, translation, suggestion drafts), web research, the SQL agent, code-versus-docs, multilingual documents, severity tuning and benchmark v2.
+
+The repository implements the whole PRD, including the EKIP platform layer: LangChain LLM clients (Anthropic or Vertex AI), Qdrant, PostgreSQL, BGE embeddings, a cross-encoder reranker, an MCP server, OpenTelemetry tracing and Prometheus metrics, all packaged with Docker Compose.
 
 ## Quick start
 
 ```bash
 pip install -e ".[platform,dev]"   # Python 3.11+. [llm] alone adds only the LLM clients
-python -m provenance eval          # benchmark v1, dev and hidden splits, all gates, baselines, ablations
+python -m provenance eval          # generated benchmark v1 (seeds 7 and 1337), all gates, baselines, ablations
+python -m provenance eval-docs     # the hand-written documents in evaluation/: the honest number
 python -m provenance serve         # http://127.0.0.1:8000 (loads a 500-document corpus and runs the gates)
-python -m pytest -q                # 104 tests; the Postgres and Qdrant tests skip when those services are down
+python -m pytest -q                # 124 tests; the Postgres and Qdrant tests skip when those services are down
 ```
 
 In the UI, use **Acting as** (top right) to switch between owners, `Morgan Admin`, `Riley Auditor` and `Sam Employee`.
@@ -31,6 +40,7 @@ python -m provenance compare new.json reports/baseline.json --max-drop 0.01   # 
 python -m provenance ingest ./docs-folder --db data/provenance.db # folder connector; owners from front matter or .provenance.yaml
 python -m provenance codecheck [path/to/repo]                    # code vs docs; no path = planted demo repository
 python -m provenance benchmark-v2 --db data/provenance.db        # anonymised pilot labels
+python -m provenance audit-verify --db data/provenance.db        # recompute the decision and audit hash chains
 ```
 
 ### Full stack with Docker Compose
@@ -68,9 +78,26 @@ fly deploy
 
 The image sets `PROVENANCE_DEMO_MODE=1`. Development auth lets any visitor act as any user, so demo mode refuses the routes that touch the server or its configuration: folder and repository connectors, uploads, document and source writes, webhooks (which would make the server call arbitrary URLs), benchmark runs, thresholds and admin settings. Decisions, suppression rules, feedback and Q&A stay on, because they are what the demo shows, and the data is synthetic. Run exactly one machine: engine state lives in process memory.
 
-Do not put real documents behind demo mode. For real data, set `PROVENANCE_DEV_AUTH=0` and put an OIDC proxy in front (see Auth below).
+Do not put real documents behind demo mode. For real data, use a private deployment (below).
 
 Vercel and other serverless hosts do not fit: the server is long-running and stateful, and the full image is 3.2 GB.
+
+### Private deployment (real documents)
+
+One instance per organisation, run by that organisation or for it. Documents never leave it.
+
+```bash
+cp deploy/auth/users.example.yaml deploy/auth/users.yaml       # the people and their roles
+# .env: OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OAUTH2_COOKIE_SECRET, ALLOWED_EMAIL_DOMAIN, PUBLIC_URL
+docker compose -f docker-compose.yml -f deploy/auth/docker-compose.auth.yml up -d
+```
+
+* **Sign-in.** oauth2-proxy signs people in with the company's identity provider (Google Workspace, Microsoft Entra ID, Okta or Keycloak) and forwards the verified email. The app runs with `PROVENANCE_AUTH=proxy`. It no longer publishes its own port, and it trusts the email header only from the proxy's fixed address (`PROVENANCE_PROXY_TRUSTED`) or with a shared secret (`PROVENANCE_PROXY_SECRET`). With neither set, the app refuses to start. People are matched to `users.yaml` by email; anyone else is refused, unless `PROVENANCE_AUTO_PROVISION=1` adds them as employees. The user switcher disappears from the UI, and only admins can list the directory. Put HTTPS in front of port 4180.
+* **One server per database.** The engine works on an in-memory copy of the database, so a second server on the same database would overwrite the first one's writes. The server takes an exclusive lease (a Postgres advisory lock, or a file lock for SQLite) and refuses to start if another process holds it. Scale up, not out.
+* **Uploads.** Files are read only up to `PROVENANCE_UPLOAD_MAX_BYTES` (20 MB). They are parsed in a child process that is killed after `PROVENANCE_PARSE_TIMEOUT` seconds (30); on Linux and macOS it is also capped at `PROVENANCE_PARSE_MEMORY_MB` (1024). XML with a DOCTYPE, DOCX zip bombs and PDFs over 1,000 pages are refused. Each person may upload 20 files and ask 60 questions a minute (`PROVENANCE_RATE_UPLOAD`, `PROVENANCE_RATE_ASK`). A new source may name as owners only its creator and people on their team, and may be shared only with groups the creator belongs to. Admins are exempt.
+* **Audit.** Decisions and audit entries are append-only (database triggers) and hash-chained. `GET /v1/audit/verify` or `provenance audit-verify` recomputes both chains and returns their heads. To rule out a full rewrite by a database administrator, record the heads somewhere the administrator cannot write.
+* **Backups.** Back up the Postgres volume (`pg_dump` nightly) and the snapshot store. Qdrant can be rebuilt from Postgres.
+* **First weeks.** Treat the first conflicts as a trial: check them by hand, and use "not a conflict" freely. That feedback is the start of a real benchmark (`provenance benchmark-v2`).
 
 ### Working on the UI
 
@@ -82,6 +109,8 @@ npm install
 npm run dev      # http://localhost:5173, proxies /v1 to the API on :8000
 npm run build    # type-check and write provenance/web/app
 ```
+
+Commit the rebuilt `provenance/web/app` with the source change: CI rebuilds the UI and fails when the committed copy differs.
 
 The earlier single-file UI is still served at `/classic`.
 
@@ -103,7 +132,16 @@ Settings come from environment variables (`provenance/platform/config.py`). Unse
 | `PROVENANCE_WAREHOUSE` | unset | SQLite or Postgres URL of the analytics warehouse for the SQL agent |
 | `PROVENANCE_MCP_SERVERS` | unset | External MCP servers the agent may call |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (spans stay in memory) | OTLP/HTTP collector, for example Jaeger |
-| `PROVENANCE_DEV_AUTH` | `1` | `0` disables the development bearer-token auth |
+| `PROVENANCE_AUTH` | `dev` | `proxy`: trust the verified email from a sign-in proxy (see Private deployment). `dev` lets anyone pick any user. `PROVENANCE_DEV_AUTH=0` also selects `proxy` |
+| `PROVENANCE_PROXY_TRUSTED`, `PROVENANCE_PROXY_SECRET` | unset | Proxy mode: the proxy's addresses (CIDRs), and/or a shared secret it sends as `X-Proxy-Secret` (24+ characters). At least one is required |
+| `PROVENANCE_AUTH_HEADER` | `X-Forwarded-Email` | The header that carries the verified email |
+| `PROVENANCE_USER_DIRECTORY` | unset | YAML or JSON list of `{email, name, roles, groups, team}`, loaded at start |
+| `PROVENANCE_AUTO_PROVISION` | `0` | `1` adds unknown signed-in people as employees in `all-staff` |
+| `PROVENANCE_SINGLE_WRITER` | `1` | Take the database lease at start. `0` only for tests or read-only tooling |
+| `PROVENANCE_UPLOAD_MAX_BYTES` | `20000000` | Largest accepted upload |
+| `PROVENANCE_PARSE_SANDBOX`, `PROVENANCE_PARSE_TIMEOUT`, `PROVENANCE_PARSE_MEMORY_MB` | `1`, `30`, `1024` | Parse uploads in a child process with these limits (memory cap on Linux and macOS only) |
+| `PROVENANCE_RATE_UPLOAD`, `PROVENANCE_RATE_ASK`, `PROVENANCE_RATE_DOCUMENT` | `20/60`, `60/60`, `60/60` | Per-user limits as count/seconds, per process; `0` disables |
+| `PROVENANCE_FX_RATES` | dated built-in table | JSON such as `{"as_of": "2026-12-01", "USD": 1, "EUR": 1.05}`. Amounts in a currency with no rate are not compared, rather than treated as dollars |
 | `PROVENANCE_DEMO_MODE` | `0` | `1` for a public demo: refuses connectors, uploads, webhooks, benchmark runs and configuration changes |
 | `PROVENANCE_EVAL_ON_START` | unset | `1` runs the release gates when the server starts |
 | `PROVENANCE_RESTORE` | `1` | With a file or Postgres `PROVENANCE_DB` that already holds a corpus, the server rebuilds its state from the database instead of the generated corpus. `0` disables |
@@ -115,11 +153,23 @@ Settings come from environment variables (`provenance/platform/config.py`). Unse
 | `PROVENANCE_SNAPSHOTS` | unset | Directory or `s3://bucket/prefix` (with `PROVENANCE_S3_ENDPOINT` for MinIO) for content-addressed source snapshots |
 | `PROVENANCE_BASELINE` | `reports/baseline.json` | Release baseline the operations view compares the latest run against |
 
-## Results (benchmark v1, synthetic)
+## Results
 
-Every number below comes from `python -m provenance eval` (`reports/results.md` has the full tables). The dev split (seed 7) was used for tuning; the hidden split (seed 1337) was not.
+### Hand-written documents (the number to quote)
 
-| Gate (PRD target) | Dev, seed 7 | Hidden, seed 1337 |
+From `python -m provenance eval-docs` on `evaluation/handwritten-v1`: 14 invented but realistic documents, with 18 labelled conflicts and 13 labelled look-alikes. The full report, every miss included, is in `reports/handwritten-v1.md`.
+
+| Precision | Recall | Conflicts found | False positives | Labelled statements that yield a claim | Look-alikes flagged |
+| --- | --- | --- | --- | --- | --- |
+| 1.000 | **0.111** | 2 of 18 | 0 | 7 of 36 | 0 of 13 |
+
+The rule-based extractor reads sentences shaped like "the X is capped at Y" and "\`service\` is owned by the Z team". It misses most of how people actually write: "Meals ... are reimbursed at up to $75 per day", "Please file within 30 days", table rows, numbers in words, and negations. Its two finds were a retired service still referenced in a guide and a disagreement over service ownership. Detection quality on real documents is the open problem. The LLM extractor exists, behind the same span verifier, but has not been run against a real model.
+
+### Generated benchmark v1
+
+Every number below comes from `python -m provenance eval` (`reports/results.md` has the full tables). Read them as a test that the pipeline works on the patterns it was built for, not as a quality claim: the documents come from sentence templates that the rule-based extractor shares. Seed 7 was used for tuning. Seed 1337 was not, but it draws from the same templates, so it guards against overfitting thresholds, not language.
+
+| Gate (PRD target) | Seed 7 (tuning) | Seed 1337 (same templates) |
 | --- | --- | --- |
 | Conflict precision (≥ 0.80) | **1.000** | **1.000** |
 | Conflict recall (≥ 0.70) | **0.939** | **0.919** |
@@ -148,7 +198,7 @@ The corpus has 500 documents: 114 planted conflicts (41 value, 31 temporal, 18 r
 
 **Further evaluation layers** (`reports/results.md`):
 
-| Evaluation | Dev, seed 7 | Hidden, seed 1337 |
+| Evaluation | Seed 7 | Seed 1337 |
 | --- | --- | --- |
 | Red team: document injection, web injection, PII extraction, blending (gate: 0 failures) | 0 failures in 84 attempts | 0 failures in 84 attempts |
 | Comparison stack vs labelled pairs (agreement / Cohen's kappa; revisit below 0.85) | 0.994 / 0.939 on 2,220 pairs | 0.994 / 0.943 |
@@ -161,7 +211,7 @@ Scope analysis is the biggest single lever, as the PRD predicts: without it, reg
 
 **Retrieval with production models (84 golden questions per split).** From `python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333`, on a CPU-only laptop. Latency includes embedding the query on every call:
 
-| Configuration | Dev recall@10 | Dev MRR | Dev p95 ms | Hidden recall@10 | Hidden MRR | Hidden p95 ms |
+| Configuration | Seed 7 recall@10 | Seed 7 MRR | Seed 7 p95 ms | Seed 1337 recall@10 | Seed 1337 MRR | Seed 1337 p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |
 | Dense: hashed TF-IDF (offline stand-in) | 0.808 | 0.925 | 1.6 | 0.815 | 0.928 | 1.6 |
 | Dense: BGE-small + numpy | 0.863 | 0.943 | 19.2 | 0.846 | 0.974 | 30.7 |
@@ -176,11 +226,12 @@ BGE beats the hashed stand-in by 3 to 6 points of recall, and Qdrant returns the
 ### Honesty about the benchmark and the platform
 
 * Benchmark v1 is **synthetic**. It shows that the pipeline works on the conflict types we planted, and nothing about a real corpus. Benchmark v2 (owner-labelled pilot documents, collected through the "not a conflict" feedback flow) is what proves real-world performance.
-* The generator and the rule extractor share a family of sentence templates. Ground truth comes from the generator's structured statements (an oracle over numbers, scopes and dates), not from parsing text. Even so, the **perfect extraction score mostly reflects that template overlap**. Real documents will need the LLM extractor, which goes through the same span verifier.
-* The hidden split uses different random draws from the same templates. It guards against overfitting thresholds, not templates.
+* The generator and the rule extractor share a family of sentence templates. Ground truth comes from the generator's structured statements (an oracle over numbers, scopes and dates), not from parsing text. Even so, the **perfect extraction score reflects that template overlap**: on hand-written documents, only 7 of 36 labelled statements yield a claim. Real documents need the LLM extractor, which goes through the same span verifier.
+* Seed 1337 uses different random draws from the same templates. It guards against overfitting thresholds, not templates.
+* Results record the commit they came from, with `-dirty` when the code differed from it. Results produced outside git say `unknown`.
 * **The LLM paths have never called a real API.** The judge, planner, final answer, text-to-SQL, LLM extractor, canonicalization tie-break, suggestion drafts, translation pivot, streaming answers and the OpenAI-compatible client are tested with scripted stand-ins, because no credentials were available. The gate numbers above use the offline `HeuristicJudge` and rule extractor. The single-prompt document-comparison baseline (`eval --llm-baseline`) and the judge self-preference check need real models and are reported as not run. Prompt caching and the cost metric are tested against a fake model that returns usage figures; the price table comes from published per-token prices and should be checked against your invoice.
 * **The Tavily web agent and the web connector are tested only with a fake client.** The S3 snapshot backend is untested (the local directory backend is tested).
-* The CI workflow (`.github/workflows/ci.yml`) runs the full test suite and the release gates on every push, against real Postgres and Qdrant services, and passes.
+* The CI workflow (`.github/workflows/ci.yml`) runs the full test suite and the release gates on every push, against real Postgres and Qdrant services. It also scores the hand-written set (reported, not gated), and rebuilds and type-checks the UI, failing when the committed build is stale.
 * Qdrant, Postgres, BGE and the cross-encoder are exercised for real by the integration tests and the retrieval table above.
 
 ## How it works
@@ -267,11 +318,17 @@ All routes live under `/v1`, matching the PRD API table: conflicts, conflict det
 
 Interactive docs are at `/docs`.
 
-Auth: in production an OIDC proxy supplies the verified subject. Locally, `Authorization: Bearer <user-id>` selects a user from the directory; it is a development stand-in and is disabled with `PROVENANCE_DEV_AUTH=0`.
+Auth: with `PROVENANCE_AUTH=proxy`, a sign-in proxy supplies the verified email (see Private deployment). Locally and in the demo, `Authorization: Bearer <user-id>` selects a user from the directory. It is a development stand-in that lets anyone be anyone. `GET /v1/auth` tells the UI which mode is on.
+
+Concurrency: read endpoints share a readers-writer lock, and endpoints that change state hold it exclusively. Questions run in parallel; ingestion and decisions wait for running reads and block new ones.
 
 Tracing: OpenTelemetry over OTLP, with Arize Phoenix as the recommended LLM-trace viewer (`docs/decisions/0001-tracing.md`).
 
 ## Known limits and next steps
+
+* **Extraction on real writing** is the main gap (see Results). The next step is to run the LLM extractor (`PROVENANCE_EXTRACTOR=hybrid`) on the hand-written set with a real model, and to measure its accuracy and cost per document. The rules should be improved against a separate development set, never against `handwritten-v1`.
+* **One process owns the data.** The engine keeps its working state in memory and uses the database for persistence and restore, so it scales up, not out, and restart time grows with the corpus. Running several replicas would need the claims, conflicts and blocks moved into indexed tables and queried in place. That is a large refactor and is not started.
+* **Per-process limits.** Rate limits and the upload sandbox apply per server process. On Windows the sandbox has a timeout but no memory cap.
 
 * **The offline lexical canonicalizer misses pure synonyms** such as "training budget" vs "learning and development budget". These land in the pending-review queue, and Q&A widens its conflict check to pending entities so that a split entity can never hide a conflict. `PROVENANCE_CANONICALIZATION=embeddings+llm` adds embedding similarity and an LLM tie-break for the ambiguous band; it is tested with a scripted model only, and its effect on the canonicalization gate has not been measured with a real one.
 * **Offline translation is a glossary.** Without an LLM, non-English documents are pivoted with a small Spanish, French and German glossary of function words, units, regions and environments. Values, scopes and spans come through, but subject phrases ("ciclo de renovación de portátiles") stay untranslated and land in the entity review queue, so an alias or the LLM translator is needed before they conflict with English documents. There is no multilingual benchmark; the tests cover both paths on small fixtures.

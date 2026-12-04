@@ -1,6 +1,10 @@
 name: ci
 # Evaluation is the release process: any change to prompts, models, chunking,
 # thresholds or the judge runs the full gates; a failing gate blocks merge.
+# The gates run on generated documents, which the rule-based extractor was built
+# around, so passing them is necessary but says little about real documents. The
+# hand-written set (evaluation/) is scored on every run and published with the
+# results; it is reported rather than gated until its baseline is worth defending.
 on: [push, pull_request]
 jobs:
   test-and-gates:
@@ -27,6 +31,31 @@ jobs:
         run: pytest -q
       - name: Full evaluation with baselines, ablations and production retrieval
         run: python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333 --json results.json --markdown results.md
+      - name: Hand-written documents (reported, not gated)
+        run: |
+          python -m provenance eval-docs evaluation/handwritten-v1 --json results-handwritten.json --markdown results-handwritten.md
+          cat results-handwritten.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: evaluation, path: "results.*"}
+        with: {name: evaluation, path: "results*"}
+
+  frontend:
+    # The built UI is committed (pip and Docker installs need no Node), so CI rebuilds it
+    # and fails when the committed copy differs from what the source produces.
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: frontend}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Build
+        run: npm run build
+      - name: Committed build matches the source
+        run: |
+          git status --porcelain -- ../provenance/web/app
+          test -z "$(git status --porcelain -- ../provenance/web/app)" || {
+            echo "provenance/web/app is stale: run 'npm run build' in frontend/ and commit the result"; exit 1; }

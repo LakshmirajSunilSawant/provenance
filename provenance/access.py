@@ -61,3 +61,41 @@ def access_key(user: User, sources) -> str:
     import hashlib
     owned = sorted(s.id for s in sources if user.id in s.owner_ids and not set(user.groups) & set(s.access_groups))
     return hashlib.sha1(("|".join(sorted(user.groups)) + "#" + "|".join(owned)).encode()).hexdigest()[:16]
+
+
+SENSITIVITIES = ("general", "finance", "security", "hr", "legal")
+
+
+class GrantError(ValueError):
+    """A new source asks for owners or audiences its creator may not grant. `status` is the HTTP code."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+
+
+def check_grant(user: User, users: dict, owner_ids: list[str], access_groups: list[str], sensitivity: str) -> None:
+    """Who a new source's creator may name as owners, and who they may share it with.
+
+    Admins may grant anything. Everyone else may name as owners only themselves and people
+    on their own team, and may share only with groups they belong to: otherwise an owner
+    could route conflicts into strangers' inboxes or publish to audiences they cannot see.
+    The checks apply to the final metadata, including any front matter inside the file.
+    """
+    unknown = [o for o in owner_ids if o not in users]
+    if unknown:
+        raise GrantError(422, f"unknown owner ids: {', '.join(unknown)}")
+    if not owner_ids:
+        raise GrantError(422, "a source needs at least one owner")
+    if not access_groups:
+        raise GrantError(422, "a source needs at least one access group")
+    if sensitivity not in SENSITIVITIES:
+        raise GrantError(422, f"sensitivity must be one of {', '.join(SENSITIVITIES)}")
+    if "admin" in user.roles:
+        return
+    foreign = [o for o in owner_ids if o != user.id and not (user.team and users[o].team == user.team)]
+    if foreign:
+        raise GrantError(403, f"you can only name yourself or people on your team as owners, not {', '.join(foreign)}")
+    outside = [g for g in access_groups if g not in user.groups]
+    if outside:
+        raise GrantError(403, f"you can only share with groups you belong to, not {', '.join(outside)}")

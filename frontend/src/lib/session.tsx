@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, getToken, setToken, type Me, type User } from "@/lib/api";
+import { api, getToken, setDevAuth, setToken, type Me, type User } from "@/lib/api";
 
 export type View = "overview" | "inbox" | "entities" | "ask" | "sources" | "rules" | "audit" | "quality" | "ops" | "settings";
 export const VIEWS: View[] = ["overview", "inbox", "entities", "ask", "sources", "rules", "audit", "quality", "ops", "settings"];
 
 interface Session {
   users: User[]; me: Me | null; user: User | null; demo: boolean;
+  /** true with development sign-in (pick any user); false behind a sign-in proxy */
+  devAuth: boolean;
   setUser: (id: string) => void; refresh: () => void;
   view: View; go: (v: View, opts?: { conflict?: string; question?: string }) => void;
   conflict: string | null; setConflict: (id: string | null) => void;
@@ -22,24 +24,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [uid, setUid] = useState(getToken());
   const [demo, setDemo] = useState(false);
+  const [mode, setMode] = useState<"dev" | "proxy" | null>(null);
   const [view, setView] = useState<View>(fromHash);
   const [conflict, setConflict] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(null);
 
+  useEffect(() => {
+    api<{ mode: "dev" | "proxy" }>("/v1/auth")
+      .then((r) => { setDevAuth(r.mode === "dev"); setMode(r.mode); })
+      .catch(() => setMode("dev"));
+  }, []);
   const refresh = useCallback(() => {
+    if (mode === "proxy") {   // the proxy says who this is; the directory lists only them (or everyone, for admins)
+      api<Me>("/v1/me").then((m) => { setMe(m); setUid(m.id); return api<User[]>("/v1/users"); }).then(setUsers).catch(() => setMe(null));
+      return;
+    }
+    if (mode !== "dev") return;
     api<User[]>("/v1/users").then((us) => {
       setUsers(us);
       if (!us.find((u) => u.id === getToken())) { setToken(us[0].id); setUid(us[0].id); }
     });
-  }, []);
+  }, [mode]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (uid && users.length) api("/v1/platform").then((p) => setDemo(!!p.demo_mode)).catch(() => {}); }, [uid, users.length]);
   useEffect(() => { if (uid && users.length) api<Me>("/v1/me").then(setMe).catch(() => setMe(null)); }, [uid, users.length]);
   useEffect(() => { const f = () => setView(fromHash()); window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
 
   const value = useMemo<Session>(() => ({
-    users, me, demo, user: users.find((u) => u.id === uid) ?? null,
-    setUser: (id) => { setToken(id); setUid(id); setMe(null); setConflict(null); },
+    users, me, demo, devAuth: mode !== "proxy", user: users.find((u) => u.id === uid) ?? null,
+    setUser: (id) => { if (mode === "proxy") return; setToken(id); setUid(id); setMe(null); setConflict(null); },
     refresh,
     view,
     go: (v, opts) => {
@@ -50,7 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     conflict, setConflict,
     question, consumeQuestion: () => { const q = question; setQuestion(null); return q; },
     is: (...roles) => !!me && roles.some((r) => me.roles.includes(r)),
-  }), [users, me, uid, demo, view, conflict, question, refresh]);
+  }), [users, me, uid, demo, mode, view, conflict, question, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

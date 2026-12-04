@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import re
+import threading
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -120,6 +121,9 @@ class Engine:
         self.digest_log: dict[str, str] = {}
         self.decision_log: list[dict] = []
         self.answers: dict[str, AnswerRecord] = {}
+        # Questions are answered concurrently (under the API's shared lock), and each one logs an
+        # answer and bumps reach counters; this mutex covers those writes and reads of the same data.
+        self.answer_lock = threading.Lock()
         self.severity_feedback: dict[str, int] = {}   # conflict id -> owner-rated impact 0..3 (Phase 3 tuning)
         self.extraction_failures: list[dict] = []
         self.failures: dict = {}                       # failure loop cases (see failures.py)
@@ -860,11 +864,16 @@ class Engine:
 
     # ------------------------------------------------------------------ answer log and online evaluation
     def record_answer(self, question: str, user_id: str, entity_ids: list[str], conflict_ids: list[str]) -> AnswerRecord:
-        rec = AnswerRecord(_id("ans", question, user_id, now(), str(len(self.answers))), question, user_id,
-                           sorted(entity_ids), list(conflict_ids))
-        self.answers[rec.id] = rec
-        self.store.put("answer", rec.id, asdict(rec))
+        with self.answer_lock:
+            rec = AnswerRecord(_id("ans", question, user_id, now(), str(len(self.answers))), question, user_id,
+                               sorted(entity_ids), list(conflict_ids))
+            self.answers[rec.id] = rec
+            self.store.put("answer", rec.id, asdict(rec))
         return rec
+
+    def answers_snapshot(self) -> list[AnswerRecord]:
+        with self.answer_lock:
+            return list(self.answers.values())
 
     def answer_feedback(self, answer_id: str, user_id: str, helpful: bool, comment: str = "") -> AnswerRecord:
         rec = self.answers[answer_id]
@@ -885,7 +894,7 @@ class Engine:
         flagged = [c for c in conflicts if c.state != ConflictState.SUPPRESSED.value]
         owner_decisions = [d for d in self.decision_log if d["actor_id"] != "system"]
         outcomes = Counter(d["action"] for d in owner_decisions)
-        rated = [a for a in self.answers.values() if a.helpful is not None]
+        rated = [a for a in self.answers_snapshot() if a.helpful is not None]
         return {
             "flagged": len(flagged), "resolved": len(decided),
             "resolved_within_30_days_share": round(len(within) / max(1, len(flagged)), 3),
@@ -919,7 +928,7 @@ class Engine:
                 if v.status == "active" and v.source_id != source_id and title in v.content.lower():
                     deps.setdefault(v.source_id, {"entities": set(), "mentions_title": False})["mentions_title"] = True
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-        answers = [a for a in self.answers.values() if a.created_at >= cutoff and set(a.entity_ids) & entities]
+        answers = [a for a in self.answers_snapshot() if a.created_at >= cutoff and set(a.entity_ids) & entities]
         docs = []
         for sid, d in deps.items():
             s = self.sources[sid]

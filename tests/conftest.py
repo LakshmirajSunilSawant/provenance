@@ -120,3 +120,10 @@ def find(eng: Engine, entity: str, *values: str):
         if not values or vals == set(values):
             out.append(cf)
     return out
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    from provenance.limits import LIMITER
+    LIMITER.reset()
+    yield

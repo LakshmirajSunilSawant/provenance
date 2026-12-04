@@ -21,7 +21,22 @@ from .models import Claim, ConflictType, Relation, parse_date
 from .normalize import Value, values_equal
 
 TEMPORAL_GAP_DAYS = 180
-_FX_TO_USD = {"USD": 1.0, "EUR": 1.08, "GBP": 1.27, "INR": 0.012}
+# Exchange rates for comparing amounts in different currencies. Rates move, so they are data with a
+# date, not constants: set PROVENANCE_FX_RATES to a JSON object such as {"as_of": "2026-12-01",
+# "USD": 1, "EUR": 1.05} (value of one unit in USD), refreshed by whatever job owns rates. The default
+# table is a dated fallback; every cross-currency verdict names the rates' date so a reviewer can judge it.
+_DEFAULT_FX = {"as_of": "2026-01-01", "USD": 1.0, "EUR": 1.08, "GBP": 1.27, "INR": 0.012}
+FX_TOLERANCE = 0.05   # amounts within 5% after conversion count as the same
+
+
+def fx_rates() -> dict:
+    import os
+    raw = os.environ.get("PROVENANCE_FX_RATES", "")
+    if not raw:
+        return dict(_DEFAULT_FX)
+    rates = json.loads(raw)
+    rates.setdefault("as_of", "unknown date")
+    return rates
 
 
 @dataclass
@@ -73,11 +88,17 @@ class HeuristicJudge:
             return Verdict(Relation.CONSISTENT.value if same else Relation.CONFLICT.value, 0.6,
                            [f"surface values {'match' if same else 'differ'}: '{va.raw}' vs '{vb.raw}'"], cited, "judge", self.version)
         if va.dim == "money" and vb.dim == "money" and va.unit != vb.unit and va.rate == vb.rate:
-            ua = (va.magnitude or 0) * _FX_TO_USD.get(va.unit, 1)
-            ub = (vb.magnitude or 0) * _FX_TO_USD.get(vb.unit, 1)
-            close = abs(ua - ub) <= 0.05 * max(ua, ub)
+            fx = fx_rates()
+            missing = [u for u in (va.unit, vb.unit) if not isinstance(fx.get(u), (int, float))]
+            if missing:   # an unknown currency is not "probably USD": say it cannot be compared
+                return Verdict(Relation.COMPATIBLE.value, 0.3, [f"no exchange rate for {', '.join(missing)}; not compared"],
+                               cited, "judge", self.version)
+            ua = (va.magnitude or 0) * fx[va.unit]
+            ub = (vb.magnitude or 0) * fx[vb.unit]
+            close = abs(ua - ub) <= FX_TOLERANCE * max(ua, ub)
             return Verdict(Relation.CONSISTENT.value if close else Relation.CONFLICT.value, 0.7,
-                           [f"cross-currency: {va.raw} ≈ {ua:.2f} USD vs {vb.raw} ≈ {ub:.2f} USD"], cited, "judge", self.version)
+                           [f"cross-currency at rates as of {fx['as_of']}: {va.raw} ≈ {ua:.2f} USD vs {vb.raw} ≈ {ub:.2f} USD"],
+                           cited, "judge", self.version)
         if va.dim == vb.dim == "text":
             ta, tb = set(va.unit.split()), set(vb.unit.split())
             if ta == tb:

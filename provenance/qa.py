@@ -356,8 +356,9 @@ class Answerer:
         problems = verify_answer(ans.text, visible_values, ans.conflict_ids)
         ans.verified = not problems
         ans.verifier_notes += problems
-        for c in claims:
-            eng.reach[c.id] += 1
+        with eng.answer_lock:   # answers run concurrently under the shared lock; these two writes need their own
+            for c in claims:
+                eng.reach[c.id] += 1
         tm.ANSWERS.labels("documents").inc()
         if self.log_answers:
             ans.answer_id = eng.record_answer(question, user.id, sorted(entity_ids), ans.conflict_ids).id

@@ -8,7 +8,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { StatCard } from "@/components/ui/stat-card";
 import { Empty, Loading, PageHead, Table } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { api, getToken, put } from "@/lib/api";
+import { api, authHeaders, put } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { E_OUT } from "@/lib/motion";
@@ -98,7 +98,7 @@ function UploadCard({ onClose }: { onClose: () => void }) {
     const fd = new FormData(); fd.append("file", file);
     Object.entries(f).forEach(([k, v]) => { if (v) fd.append(k, v); });
     setBusy(true); setRes(null);
-    const r = await fetch("/v1/uploads", { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+    const r = await fetch("/v1/uploads", { method: "POST", headers: authHeaders(), body: fd });
     const j = await r.json(); setBusy(false);
     setRes(r.ok ? `${j.title} (${j.format}): ${j.report.claims} claims, ${j.report.conflicts_created} new conflicts, language ${j.report.language}, ${j.freshness_seconds}s from upload to comparison.` : j.detail || r.statusText);
   };

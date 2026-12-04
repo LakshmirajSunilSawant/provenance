@@ -64,7 +64,8 @@ class IngestionWorker:
         """Synchronous path: ingest a batch in the caller's thread."""
         out = [self._one(None, ev) for ev in events]
         if self.on_batch:
-            self.on_batch()
+            with self.lock:   # the index rebuild replaces state that readers use
+                self.on_batch()
         return out
 
     def report(self) -> dict:

@@ -1,0 +1,19 @@
+# User directory for PROVENANCE_AUTH=proxy. Copy to users.yaml next to this file.
+# email must match what the identity provider sends; id defaults to a slug of the email.
+# roles: owner (decides conflicts on their sources), admin, auditor, ml, steward, employee.
+# groups decide which documents someone can read (a source's access_groups).
+- email: morgan@example.com
+  name: Morgan Lee
+  roles: [admin, ml]
+  groups: [all-staff]
+  team: Knowledge Platform
+- email: hana@example.com
+  name: Hana Haddad
+  roles: [owner]
+  groups: [all-staff, people-ops]
+  team: People Operations
+- email: riley@example.com
+  name: Riley Chen
+  roles: [auditor]
+  groups: [all-staff]
+  team: Internal Audit

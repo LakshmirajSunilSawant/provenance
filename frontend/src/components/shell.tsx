@@ -118,9 +118,9 @@ export function Sidebar() {
   );
 }
 
-/** Account switcher: development auth lets you act as any user. */
+/** Account switcher: development auth lets you act as any user. Behind a sign-in proxy it only shows who you are. */
 function AccountMenu() {
-  const { users, user, setUser } = useSession();
+  const { users, user, setUser, devAuth } = useSession();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const btn = useRef<HTMLButtonElement | null>(null), box = useRef<HTMLDivElement | null>(null);
@@ -139,6 +139,17 @@ function AccountMenu() {
     return users.filter((u) => !t || `${u.name} ${u.team} ${u.roles.join(" ")}`.toLowerCase().includes(t)).sort((a, b) => rank(a.roles) - rank(b.roles) || b.open_conflicts - a.open_conflicts);
   }, [users, q]);
   if (!user) return null;
+  if (!devAuth) {
+    return (
+      <div className="flex items-center gap-3 rounded-full py-0.5 pl-0.5 pr-1 sm:pr-3" aria-label={`Signed in as ${user.name}`}>
+        <Avatar name={user.name} id={user.id} size={44} />
+        <span className="hidden min-w-0 xl:grid">
+          <span className="max-w-[170px] truncate text-[15px] font-medium leading-tight">{user.name}</span>
+          <span className="max-w-[170px] truncate text-[13px] text-muted-foreground">{user.team || "Signed in"} · {user.roles.join(", ")}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="relative">
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} aria-label={`Acting as ${user.name}. Switch user`}
@@ -267,7 +278,7 @@ export function TabBar() {
 
 /** Shown on pages that need a role the current user lacks. */
 export function RoleGate({ roles, as, children }: { roles: string[]; as: string; children: ReactNode }) {
-  const { is, users, setUser, me } = useSession();
+  const { is, users, setUser, me, devAuth } = useSession();
   if (!me) return null;
   if (is(...roles)) return <>{children}</>;
   const target = users.find((u) => u.name === as) ?? users.find((u) => roles.some((r) => u.roles.includes(r)));
@@ -276,7 +287,7 @@ export function RoleGate({ roles, as, children }: { roles: string[]; as: string;
       <Lock className="mx-auto h-8 w-8" aria-hidden="true" />
       <h2 className="mt-4 text-[24px] font-semibold tracking-[-0.03em]">This page needs another role</h2>
       <p className="mt-2 text-[color-mix(in_srgb,#fff_75%,var(--a))]">You are signed in as {me.name} ({me.roles.join(", ")}). It is open to: {roles.join(", ")}.</p>
-      {target ? (
+      {target && devAuth ? (
         <button type="button" onClick={() => setUser(target.id)} className="mt-6 cursor-pointer rounded-full bg-[#eef6f1] px-6 py-3 font-semibold text-[#071a10] hover:bg-white">
           Switch to {target.name}
         </button>

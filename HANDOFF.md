@@ -1,6 +1,6 @@
 # Handoff: Provenance (knowledge conflict and decay detection)
 
-Last updated 2026-12-02. Read this first in the next session, then `README.md`.
+Last updated 2026-12-04. Read this first in the next session, then `README.md`.
 
 ## What this is
 
@@ -22,8 +22,10 @@ About 10,000 lines of Python in `provenance/` and `tests/`. Git: private GitHub 
 ## Commands
 
 ```bash
-.venv/Scripts/python -m pytest -q             # 104 tests. Postgres/Qdrant tests are skipped if the containers are down
-.venv/Scripts/python -m provenance eval       # benchmark: seed 7 (dev) and seed 1337 (hidden), with all gates
+.venv/Scripts/python -m pytest -q             # 124 tests. Postgres/Qdrant tests are skipped if the containers are down
+.venv/Scripts/python -m provenance eval       # generated benchmark: seed 7 (tuning) and seed 1337 (same templates), all gates
+.venv/Scripts/python -m provenance eval-docs  # hand-written set in evaluation/: the honest detection number
+.venv/Scripts/python -m provenance audit-verify --db data/provenance.db
 .venv/Scripts/python -m provenance eval --retrieval-models --qdrant-url http://localhost:6333 --json reports/results.json --markdown reports/results.md
 .venv/Scripts/python -m provenance serve      # UI + API on :8000. Switch users in the top-right "Acting as" menu
 .venv/Scripts/python -m provenance mcp --user employee   # MCP server over stdio
@@ -72,20 +74,36 @@ Added in the third session ("do all PRD features regardless of phase"):
 - Engine: per-source thresholds, severity weights + tuning, impact ratings, answer log + thumbs, online metrics, change impact, weekly digests, `Engine.restore`.
 - API/UI: suggestion panel, impact rating, streaming ask with thumbs and failure reports, upload, thresholds, change impact, digest preference, Operations view. `docs/labelling-guidelines.md`, `docs/decisions/0001-tracing.md`, `deploy/alerts.yml`, extra Grafana panels.
 
-Deploy: `Dockerfile`, `docker-compose.yml`, `deploy/` (Prometheus config, Grafana provisioning and dashboard JSON), `.github/workflows/ci.yml`.
+Added in the fourth session (principal-engineer review, 2026-12-04):
 
-## Current results (benchmark v1 is synthetic; see the honesty notes in the README)
+- `auth.py`: `PROVENANCE_AUTH=dev|proxy`. Proxy mode trusts `X-Forwarded-Email` only from `PROVENANCE_PROXY_TRUSTED` CIDRs and/or with `X-Proxy-Secret`; it fails closed at start without one. `User.email` and a directory file (`PROVENANCE_USER_DIRECTORY`). Before this, `PROVENANCE_DEV_AUTH=0` returned 401 for everything.
+- `concurrency.py`: `RWLock`. `STATE.lock` is one; `@reads` and `@writes` in `api.py` classify every endpoint. Read locks are counted, not thread-owned, because Starlette iterates streaming generators across pool threads. `Engine.answer_lock` covers the writes that questions make (answer log, reach counters). `tests/test_hardening.py::test_read_endpoints_wait_for_a_writer` fails on the old code; the random stress test did not.
+- Uploads: plain `def` (thread pool), body read up to the cap, `ingest/sandbox.py` parses in a child process with a timeout (plus rlimits on POSIX), `parsers.py` refuses DOCTYPE XML, DOCX zip bombs and PDFs over 1,000 pages. `limits.py`: per-user token buckets. `access.check_grant`: non-admins may name only themselves or teammates as owners, and share only with their own groups (front matter included).
+- `store.py`: decisions and audit log hash-chained (`verify_chain`, `chain_head`, `GET /v1/audit/verify`); audit log now append-only by trigger; `acquire_writer_lease` (Postgres advisory lock or a file lock), taken at server start.
+- `judge.py`: exchange rates via `PROVENANCE_FX_RATES` with a date; unknown currencies are not compared (they used to count as USD).
+- `benchmark/external.py` + `evaluation/handwritten-v1`: labelled hand-written documents. Result: recall 0.111 (2 of 18), precision 1.0, 7 of 36 labelled statements yield a claim. **Do not tune against this set** (see `evaluation/README.md`).
+- Results carry the commit with `-dirty` when tracked code differed. CI builds and type-checks the UI and fails on a stale committed build. `.gitattributes` keeps `frontend/` in LF.
+- Frontend: `GET /v1/auth`; in proxy mode no bearer token is sent, the user switcher and "Switch to" buttons are hidden.
+- `deploy/auth/`: oauth2-proxy compose overlay (app port unpublished, proxy on a fixed address in a private network) and an example directory.
 
-- Dev (seed 7): precision 1.000, recall 0.939, 0 false positives on 2,106 hard-negative pairs, NDCG@10 0.827, 0 blended answers, 0 access leaks. All 11 gates pass.
-- Hidden (seed 1337): precision 1.000, recall 0.919. All gates pass.
+Deploy: `Dockerfile`, `docker-compose.yml`, `deploy/` (Prometheus config, Grafana provisioning and dashboard JSON, `auth/` sign-in overlay), `.github/workflows/ci.yml`.
+
+## Current results
+
+- **Hand-written documents (`evaluation/handwritten-v1`): precision 1.000, recall 0.111 (2 of 18), 7 of 36 labelled statements yield a claim.** This is the number to quote.
+- Generated benchmark, seed 7 (used for tuning): precision 1.000, recall 0.939, 0 false positives on 2,106 hard-negative pairs, NDCG@10 0.827, 0 blended answers, 0 access leaks. All gates pass. It shares templates with the extractor, so it shows the plumbing works, not quality.
+- Seed 1337 (same templates): precision 1.000, recall 0.919. All gates pass.
 - Retrieval with production models (84 questions per split, re-measured after the query-cache fix; full table in `README.md` and `reports/results.md`): dev recall hashed 0.808, BGE 0.863, hybrid RRF 0.862 (MRR 0.979, 21.5 ms p95), hybrid + cross-encoder 0.886 (MRR 0.951, 323 ms p95). Hidden split: BGE 0.846, cross-encoder 0.867.
 - Qdrant client 1.20 against the pinned v1.13.2 server prints a version-compatibility warning; tests pass. Upgrading the server image would silence it.
 
 ## Unfinished work, in order
 
-All PRD features are implemented. What remains needs things this machine does not have:
+All PRD features are implemented. The open problem is detection quality on real writing.
 
-1. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
+1. Extraction on real documents: run `PROVENANCE_EXTRACTOR=hybrid` with a real model on `evaluation/handwritten-v1` and report accuracy and cost per document. Improve the rules only against a separate development set. Collect a real, double-labelled set (steps in `evaluation/README.md`).
+2. The engine keeps state in memory, so one process owns a database (lease enforced). Moving claims, conflicts and blocks into indexed tables queried in place would allow replicas; not started.
+3. The Postgres side of the hash chain and the advisory-lock lease has not run locally (Docker was down this session); CI's Postgres service covers the store tests, but `acquire_writer_lease` on Postgres has no test.
+4. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
 2. A real pilot corpus for benchmark v2, labelled with `docs/labelling-guidelines.md`.
 3. Test the S3 snapshot backend against MinIO.
 4. Deploy the public demo (prepared 2026-12-03, not deployed): `deploy/demo/Dockerfile` (480 MB, offline components, ~140 MB RAM, verified locally with Docker) and `fly.toml`. `flyctl` is not installed and needs the user's Fly account (`fly auth login`). Demo mode (`PROVENANCE_DEMO_MODE=1`) blocks connectors, uploads, document/source writes, webhooks, benchmark runs and admin configuration. Vercel was ruled out (stateful server, single instance).
@@ -95,13 +113,13 @@ All PRD features are implemented. What remains needs things this machine does no
 - The LLM paths (judge, planner, final answer, text-to-SQL, LLM extractor, canonicalization tie-break, suggestions, translation, streaming, OpenAI-compatible client) are tested only with scripted stand-ins. They have never called a real API, because no credentials are set.
 - The Tavily web agent is tested only with a fake client.
 - CI passes on GitHub (tests + gates with Postgres and Qdrant services). It first failed on mcp 2.x and missing pypdf; fixed by pinning `mcp<2` and installing the `ingest` extra.
-- Extraction scores are inflated: the generator and the rule extractor share sentence templates.
-- The hidden split guards against overfitting thresholds, not templates.
+- Extraction scores on the generated benchmark are inflated: the generator and the rule extractor share sentence templates. On hand-written documents recall is 0.111.
+- Seed 1337 guards against overfitting thresholds, not templates. Do not call it a hidden test set.
 - The canonicalizer misses pure synonyms (for example "training budget" vs "learning and development budget"). These go to the review queue, and Q&A widens its search to queued entities so they can't hide a conflict.
 
 ## Gotchas found this session
 
-- **Bash heredocs in this harness collapse `\\` to `\`.** Writing Python regex source through `python - <<EOF` put a literal backspace (`\x08`) into a regex once. Use the Edit/Write tools for code that contains backslashes, and run `grep -rlP "\x08" --include=*.py provenance tests` to check.
+- **Bash heredocs in this harness collapse `\\` to `\`** (it bit again in session four: a `\\n` in an f-string became a real newline). Writing Python regex source through `python - <<EOF` put a literal backspace (`\x08`) into a regex once. Use the Edit/Write tools for code that contains backslashes, and run `grep -rlP "\x08" --include=*.py provenance tests` to check.
 - **SQLite authorizer:** `COUNT(*)` over a view becomes a column-less read of the base table. Only that read is allowed, and only for tables behind an allowlisted view.
 - **Metrics:** benchmark engines pass `PipelineOptions(emit_metrics=False)` so dashboards show live traffic only.
 - **Working on the UI:** `cd frontend && npm install && npm run dev` (Vite on :5173, proxying `/v1` and `/metrics` to the API on :8000). Run `npm run build` and commit `provenance/web/app` after changes. Views live in `frontend/src/views`, the shell in `src/components/shell.tsx`, theme tokens in `src/index.css` (the accent is one variable, `--a`; every shade is mixed from it).

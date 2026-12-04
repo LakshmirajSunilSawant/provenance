@@ -1,0 +1,144 @@
+# Hand-written evaluation set v1. See ../README.md for how it was made and its limits.
+as_of: 2026-12-01
+
+users:
+  - {id: fin, name: Farah Finance, groups: [all-staff], roles: [owner], team: Finance}
+  - {id: ppl, name: Pat People, groups: [all-staff], roles: [owner], team: People Operations}
+  - {id: sec, name: Sasha Security, groups: [all-staff], roles: [owner], team: Security}
+  - {id: it, name: Ian IT, groups: [all-staff], roles: [owner], team: IT}
+  - {id: plat, name: Paz Platform, groups: [all-staff], roles: [owner], team: Platform}
+  - {id: sre, name: Sam SRE, groups: [all-staff], roles: [owner], team: SRE}
+  - {id: salesops, name: Sol Sales Ops, groups: [all-staff], roles: [owner], team: Sales Operations}
+  - {id: sales, name: Sky Sales, groups: [all-staff], roles: [owner], team: Sales}
+  - {id: legal, name: Lee Legal, groups: [all-staff], roles: [owner], team: Legal}
+  - {id: sup, name: Sid Support, groups: [all-staff], roles: [owner], team: Support}
+
+conflicts:
+  - id: c01
+    type: value
+    a: {doc: travel-expense-policy, quote: "Meals while travelling in the United States are reimbursed at up to $75 per day."}
+    b: {doc: employee-handbook, quote: "meals in the US are covered up to $60 a day"}
+  - id: c02
+    type: value
+    a: {doc: travel-faq, quote: "Up to seventy-five dollars a day on US trips."}
+    b: {doc: employee-handbook, quote: "meals in the US are covered up to $60 a day"}
+  - id: c03
+    type: value
+    a: {doc: travel-expense-policy, quote: "Submit every expense report within 30 days of the trip ending."}
+    b: {doc: employee-handbook, quote: "Submit your expenses within 45 days of returning."}
+  - id: c04
+    type: value
+    a: {doc: travel-faq, quote: "Please file within 30 days."}
+    b: {doc: employee-handbook, quote: "Submit your expenses within 45 days of returning."}
+  - id: c05
+    type: value
+    a: {doc: travel-expense-policy, quote: "claim 67 cents per mile"}
+    b: {doc: travel-faq, quote: "The rate is 58 cents per mile"}
+  - id: c06
+    type: scope_overlap
+    note: engineers are part of "all staff"
+    a: {doc: it-security-standard, quote: "Laptops are replaced on a 36-month cycle for engineering"}
+    b: {doc: onboarding-guide, quote: "Laptops are refreshed every four years for all staff."}
+  - id: c07
+    type: scope_overlap
+    a: {doc: employee-handbook, quote: "Engineers get a new laptop every 3 years"}
+    b: {doc: onboarding-guide, quote: "Laptops are refreshed every four years for all staff."}
+  - id: c08
+    type: value
+    note: a policy stated as a negation; no number on one side
+    a: {doc: it-security-standard, quote: "We no longer force periodic password changes"}
+    b: {doc: onboarding-guide, quote: "Your password expires every 60 days"}
+  - id: c09
+    type: value
+    a: {doc: it-security-standard, quote: "Passwords must be at least 14 characters long."}
+    b: {doc: onboarding-guide, quote: "It must be at least 12 characters."}
+  - id: c10
+    type: reference
+    a: {doc: onboarding-guide, quote: "connect through `vpn-legacy` to reach internal tools"}
+    b: {doc: network-architecture, quote: "`vpn-legacy` was decommissioned on 2025-10-31 and replaced by `zt-gateway`"}
+  - id: c11
+    type: reference
+    a: {doc: payments-incident-runbook, quote: "inspect the queue depth on `ledger-v1` and restart its consumers"}
+    b: {doc: network-architecture, quote: "The old `ledger-v1` service was shut down on 2025-06-30"}
+  - id: c12
+    type: value
+    a: {doc: payments-incident-runbook, quote: "`pay-router` is owned by the Checkout team"}
+    b: {doc: network-architecture, quote: "`pay-router` is owned by the Payments team."}
+  - id: c13
+    type: value
+    a: {doc: payments-incident-runbook, quote: "must acknowledge the page within 15 minutes"}
+    b: {doc: oncall-policy, quote: "Primary on-call engineers acknowledge pages within 5 minutes"}
+  - id: c14
+    type: value
+    a: {doc: pricing-2026, quote: "| Pro | $49 per seat per month | Unlimited seats |"}
+    b: {doc: sales-playbook, quote: "Pro costs $45 per seat each month"}
+  - id: c15
+    type: value
+    a: {doc: pricing-2026, quote: "| Enterprise | Custom | Minimum 50 seats |"}
+    b: {doc: sales-playbook, quote: "Enterprise starts at 25 seats"}
+  - id: c16
+    type: value
+    a: {doc: data-retention-policy, quote: "We keep customer application logs for 90 days, then delete them."}
+    b: {doc: support-handbook, quote: "Customer application logs are available for six months"}
+  - id: c17
+    type: value
+    a: {doc: enterprise-sla, quote: "the first response to a support request will arrive within 30 minutes"}
+    b: {doc: support-handbook, quote: "Enterprise customers within 1 hour"}
+  - id: c18
+    type: value
+    a: {doc: employee-handbook, quote: "receives a home office stipend of $300 per year"}
+    b: {doc: remote-work-policy, quote: "receive a home office stipend of $500 per year"}
+
+non_conflicts:
+  - id: n01
+    why: different scope (US vs EU meals)
+    a: {doc: travel-expense-policy, quote: "Meals while travelling in the United States are reimbursed at up to $75 per day."}
+    b: {doc: travel-expense-policy, quote: "For trips within the EU the daily meal allowance is €60."}
+  - id: n02
+    why: same value written in words
+    a: {doc: travel-expense-policy, quote: "Meals while travelling in the United States are reimbursed at up to $75 per day."}
+    b: {doc: travel-faq, quote: "Up to seventy-five dollars a day on US trips."}
+  - id: n03
+    why: same value, different currency notation
+    a: {doc: travel-expense-policy, quote: "For trips within the EU the daily meal allowance is €60."}
+    b: {doc: travel-faq, quote: "On EU trips the limit is 60 euros a day."}
+  - id: n04
+    why: 3 years equals 36 months
+    a: {doc: employee-handbook, quote: "Engineers get a new laptop every 3 years"}
+    b: {doc: it-security-standard, quote: "Laptops are replaced on a 36-month cycle for engineering"}
+  - id: n05
+    why: historical value, stated as such
+    a: {doc: employee-handbook, quote: "Before 2024 the meal allowance was $50"}
+    b: {doc: travel-expense-policy, quote: "Meals while travelling in the United States are reimbursed at up to $75 per day."}
+  - id: n06
+    why: different scope (EU region vs everyone else)
+    a: {doc: data-retention-policy, quote: "We keep customer application logs for 90 days, then delete them."}
+    b: {doc: data-retention-policy, quote: "For customers hosted in our EU region, logs are deleted after 30 days."}
+  - id: n07
+    why: different scope (Pro vs Enterprise)
+    a: {doc: support-handbook, quote: "We answer Pro customers within 4 business hours"}
+    b: {doc: enterprise-sla, quote: "the first response to a support request will arrive within 30 minutes"}
+  - id: n08
+    why: a negotiation allowance is not the list discount
+    a: {doc: pricing-2026, quote: "Customers who pay annually get 15% off the monthly list price."}
+    b: {doc: sales-playbook, quote: "You can offer up to 20% off for annual prepayment without approval."}
+  - id: n09
+    why: same London cap
+    a: {doc: travel-expense-policy, quote: "In New York, San Francisco and London the ceiling rises to $340 a night."}
+    b: {doc: travel-faq, quote: "The London cap is $340 per night."}
+  - id: n10
+    why: same standard hotel cap
+    a: {doc: travel-expense-policy, quote: "We cover a standard room up to $220 a night in most US cities."}
+    b: {doc: employee-handbook, quote: "we cover hotels up to $220 per night outside the big expensive cities"}
+  - id: n11
+    why: a reminder date is not the deadline
+    a: {doc: travel-faq, quote: "We start chasing at day 20."}
+    b: {doc: travel-expense-policy, quote: "Submit every expense report within 30 days of the trip ending."}
+  - id: n12
+    why: a rejection cut-off is not the submission deadline
+    a: {doc: travel-expense-policy, quote: "Reports submitted after 90 days are rejected without review."}
+    b: {doc: employee-handbook, quote: "Submit your expenses within 45 days of returning."}
+  - id: n13
+    why: different scope (US standard cap vs expensive cities)
+    a: {doc: travel-expense-policy, quote: "We cover a standard room up to $220 a night in most US cities."}
+    b: {doc: travel-expense-policy, quote: "In New York, San Francisco and London the ceiling rises to $340 a night."}

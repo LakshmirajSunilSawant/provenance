@@ -17,12 +17,17 @@ export interface Conflict {
 }
 export interface Decay { title: string; reasons: string[] }
 
+/* Development sign-in: the "token" is a user id and anyone can pick any user. Behind a sign-in
+   proxy (PROVENANCE_AUTH=proxy) the proxy identifies the person and no token is sent. */
 let token = localStorage.getItem("prov-user") || "";
+let devAuth = true;
 export const setToken = (t: string) => { token = t; localStorage.setItem("prov-user", t); };
 export const getToken = () => token;
+export const setDevAuth = (on: boolean) => { devAuth = on; };
+export const authHeaders = (): Record<string, string> => (devAuth && token ? { Authorization: `Bearer ${token}` } : {});
 
 export async function api<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  const headers: Record<string, string> = authHeaders();
   if (opts.body && !(opts.body instanceof FormData)) headers["Content-Type"] = "application/json";
   const r = await fetch(path, { ...opts, headers: { ...headers, ...(opts.headers as Record<string, string>) } });
   if (!r.ok) {
@@ -42,7 +47,7 @@ export interface StreamEvent { type: "stage" | "sentence" | "done"; stage?: stri
 /** Server-sent events from /v1/ask/stream. */
 export async function streamAsk(question: string, onEvent: (e: StreamEvent) => void) {
   const r = await fetch("/v1/ask/stream", {
-    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
   });
   if (!r.ok || !r.body) throw new Error(r.statusText);

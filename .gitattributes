@@ -1,0 +1,3 @@
+frontend/** text=auto eol=lf
+provenance/web/app/** -text
+evaluation/** text eol=lf

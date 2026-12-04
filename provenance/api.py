@@ -1,16 +1,18 @@
 """HTTP API (/v1) and the web UI.
 
-Auth: production deployments put an OIDC proxy in front and pass the verified
-subject. For local use, `Authorization: Bearer <user-id>` (or `X-User`)
-selects a user from the directory; this is a development stand-in, documented
-as such, and is disabled when PROVENANCE_DEV_AUTH=0.
+Auth: see provenance/auth.py. PROVENANCE_AUTH=proxy trusts the verified email a
+sign-in proxy forwards; the default, dev, lets `Authorization: Bearer <user-id>`
+pick any user and is only for local use and the synthetic demo.
+
+Concurrency: the engine is shared state. Endpoints that only read it are wrapped
+in @reads (shared lock); endpoints that change it in @writes (exclusive lock).
 """
 from __future__ import annotations
 
 import csv
+import functools
 import io
 import os
-import threading
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -18,12 +20,15 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .access import can_read
+from . import auth
+from .access import GrantError, can_read, check_grant
+from .limits import LIMITER, RateLimited
+from .concurrency import RWLock
 from .benchmark.evaluate import evaluate
 from .benchmark.generator import generate
 from .benchmark.loader import build_engine
@@ -37,7 +42,7 @@ WEB = Path(__file__).parent / "web"
 
 class State:
     def __init__(self):
-        self.lock = threading.RLock()
+        self.lock = RWLock()
         self.engine: Engine | None = None
         self.answerer: Answerer | None = None
         self.quality: dict | None = None
@@ -48,6 +53,7 @@ class State:
         self.snapshots = None
         self.suggester = None
         self.restored = False
+        self.lease = None
 
     def load_demo(self, seed: int = 7, evaluate_now: bool = True) -> None:
         from .platform.agent import Agent
@@ -57,10 +63,24 @@ class State:
         with self.lock:
             setup()
             s = settings()
+            if os.environ.get("PROVENANCE_SINGLE_WRITER", "1") == "1" and s.db != ":memory:" and self.lease is None:
+                # The engine is an in-memory copy of the database: two servers on one database would
+                # silently overwrite each other. Take the lease before reading or writing anything, and
+                # keep this connection open for as long as the process runs (it holds the lock).
+                from .store import open_store
+                self.lease = open_store(s.db)
+                self.lease.acquire_writer_lease()
             self.case = generate(seed)
             self.engine = self._restore(s)
             if self.engine is None:
                 self.engine, _ = build_engine(self.case, db_path=s.db, extractor=self._extractor(s))
+            directory = os.environ.get("PROVENANCE_USER_DIRECTORY")
+            if directory:   # the real people, for proxy sign-in; re-read on every start, so edits apply on restart
+                for u in auth.load_directory(directory):
+                    old = self.engine.users.get(u.id)
+                    if old is not None:
+                        u.digest = old.digest   # keep the person's own preference
+                    self.engine.add_user(u)
             self.answerer = Answerer(self.engine, Retriever(self.engine, settings=s))
             self._canonicalization(s)
             from .ingest.snapshots import SnapshotStore
@@ -116,8 +136,36 @@ class State:
 STATE = State()
 
 
+def _ensure_loaded() -> None:
+    if STATE.engine is None:   # load outside any read lock: loading takes the write lock
+        eng()
+
+
+def reads(fn):
+    """Run the endpoint under the shared lock: many readers at once, never alongside a writer."""
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        _ensure_loaded()
+        with STATE.lock.read():
+            return fn(*a, **k)
+    return wrapper
+
+
+def writes(fn):
+    """Run the endpoint under the exclusive lock."""
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        _ensure_loaded()
+        with STATE.lock:
+            return fn(*a, **k)
+    return wrapper
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    problems = auth.check_config()
+    if problems:   # fail at start, not on the first request
+        raise RuntimeError("authentication is misconfigured: " + "; ".join(problems))
     if STATE.engine is None:
         STATE.load_demo(int(os.environ.get("PROVENANCE_SEED", "7")),
                         evaluate_now=os.environ.get("PROVENANCE_EVAL_ON_START", "1") == "1")
@@ -159,16 +207,36 @@ def eng() -> Engine:
     return STATE.engine  # type: ignore[return-value]
 
 
-def current_user(authorization: str | None = Header(default=None), x_user: str | None = Header(default=None)) -> User:
-    uid = x_user
-    if authorization and authorization.lower().startswith("bearer "):
-        uid = authorization.split(" ", 1)[1].strip()
-    if os.environ.get("PROVENANCE_DEV_AUTH", "1") != "1":
-        raise HTTPException(401, "dev auth disabled; configure the OIDC proxy")
+def current_user(request: Request, authorization: str | None = Header(default=None),
+                 x_user: str | None = Header(default=None)) -> User:
     e = eng()
-    if not uid or uid not in e.users:
-        raise HTTPException(401, "unknown user; send Authorization: Bearer <user-id>")
-    return e.users[uid]
+
+    def provision(u: User) -> None:
+        with STATE.lock:
+            e.add_user(u)
+            e.store.audit("system", "user.provisioned", {"id": u.id, "email": u.email}, date.today().isoformat())
+    try:
+        return auth.resolve(e, authorization=authorization, x_user=x_user,
+                            client_ip=request.client.host if request.client else None,
+                            headers={k.lower(): v for k, v in request.headers.items()}, provision=provision)
+    except auth.AuthError as ex:
+        raise HTTPException(ex.status, ex.detail)
+
+
+@app.get("/v1/auth")
+def auth_mode() -> dict:
+    """Unauthenticated: tells the UI whether to show the development user switcher."""
+    return {"mode": auth.mode()}
+
+
+def rate(name: str):
+    """Dependency: a per-user token bucket (see limits.py); 429 with Retry-After when it is empty."""
+    def dep(user: User = Depends(current_user)) -> None:
+        try:
+            LIMITER.hit(name, user.id)
+        except RateLimited as ex:
+            raise HTTPException(429, str(ex), headers={"Retry-After": str(max(1, round(ex.retry_after)))})
+    return dep
 
 
 def require(user: User, *roles: str) -> None:
@@ -184,18 +252,29 @@ def _visible(e: Engine, user: User, cf) -> bool:
 
 # ----------------------------------------------------------------------- directory
 @app.get("/v1/me")
+@reads
 def me(user: User = Depends(current_user)) -> dict:
     e = eng()
     owned = [s.id for s in e.sources.values() if user.id in s.owner_ids]
     return {**asdict(user), "owned_sources": len(owned)}
 
 
+def proxy_user(request: Request, authorization: str | None = Header(default=None),
+               x_user: str | None = Header(default=None)) -> User | None:
+    """The signed-in user in proxy mode; None in dev mode, where the directory is public by design."""
+    return current_user(request, authorization, x_user) if auth.mode() == "proxy" else None
+
+
 @app.get("/v1/users")
-def users() -> list[dict]:
-    """Directory for the dev user switcher."""
+@reads
+def users(viewer: User | None = Depends(proxy_user)) -> list[dict]:
+    """Directory for the dev user switcher. With a sign-in proxy: admins see everyone, others only themselves."""
     e = eng()
+    pool = list(e.users.values())
+    if viewer is not None and "admin" not in viewer.roles:
+        pool = [viewer]
     out = []
-    for u in e.users.values():
+    for u in pool:
         open_n = sum(1 for c in e.open_conflicts() if u.id in c.owners)
         out.append({"id": u.id, "name": u.name, "team": u.team, "roles": u.roles, "open_conflicts": open_n})
     return sorted(out, key=lambda x: (-x["open_conflicts"], x["name"]))
@@ -203,6 +282,7 @@ def users() -> list[dict]:
 
 # ----------------------------------------------------------------------- conflicts
 @app.get("/v1/conflicts")
+@reads
 def list_conflicts(user: User = Depends(current_user), owner: str | None = None, severity_min: float = 0,
                    type: str | None = None, state: str | None = "open", entity_id: str | None = None,
                    limit: int = Query(200, le=2000)) -> dict:
@@ -232,6 +312,7 @@ def list_conflicts(user: User = Depends(current_user), owner: str | None = None,
 
 
 @app.get("/v1/conflicts/{cid}")
+@reads
 def get_conflict(cid: str, user: User = Depends(current_user)) -> dict:
     e = eng()
     cf = e.conflicts.get(cid)
@@ -252,6 +333,7 @@ class DecisionIn(BaseModel):
 
 
 @app.post("/v1/conflicts/{cid}/decisions")
+@writes
 def decide(cid: str, body: DecisionIn, user: User = Depends(current_user)) -> dict:
     e = eng()
     if cid not in e.conflicts:
@@ -271,6 +353,7 @@ def decide(cid: str, body: DecisionIn, user: User = Depends(current_user)) -> di
 
 # ----------------------------------------------------------------------- inbox, entities
 @app.get("/v1/owners/me/inbox")
+@reads
 def inbox(user: User = Depends(current_user)) -> dict:
     require(user, "owner")
     e = eng()
@@ -284,6 +367,7 @@ def inbox(user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/entities")
+@reads
 def search_entities(q: str = "", user: User = Depends(current_user), limit: int = 30) -> list[dict]:
     e = eng()
     counts: dict[str, int] = {}
@@ -309,6 +393,7 @@ def search_entities(q: str = "", user: User = Depends(current_user), limit: int 
 
 
 @app.get("/v1/entities/{eid}/timeline")
+@reads
 def timeline(eid: str, user: User = Depends(current_user)) -> dict:
     e = eng()
     ent = e.entities.get(eid)
@@ -327,6 +412,7 @@ class AliasIn(BaseModel):
 
 
 @app.post("/v1/entities/{eid}/aliases")
+@writes
 def alias(eid: str, body: AliasIn, user: User = Depends(current_user)) -> dict:
     require(user, "admin", "steward")
     e = eng()
@@ -353,7 +439,8 @@ class AskIn(BaseModel):
 
 
 @app.post("/v1/ask")
-def ask(body: AskIn, user: User = Depends(current_user)) -> dict:
+@reads
+def ask(body: AskIn, user: User = Depends(current_user), _r: None = Depends(rate("ask"))) -> dict:
     a = STATE.answerer.ask(body.question, user)  # type: ignore[union-attr]
     return asdict(a)
 
@@ -364,6 +451,7 @@ class AnswerFeedbackIn(BaseModel):
 
 
 @app.post("/v1/answers/{aid}/feedback")
+@writes
 def answer_feedback(aid: str, body: AnswerFeedbackIn, user: User = Depends(current_user)) -> dict:
     e = eng()
     if aid not in e.answers:
@@ -375,20 +463,22 @@ def answer_feedback(aid: str, body: AnswerFeedbackIn, user: User = Depends(curre
 
 
 @app.post("/v1/ask/stream")
-def ask_stream(body: AskIn, user: User = Depends(current_user)) -> StreamingResponse:
+def ask_stream(body: AskIn, user: User = Depends(current_user), _r: None = Depends(rate("ask"))) -> StreamingResponse:
     """Server-sent events: stage progress, answer sentences (each filtered before sending), then a done event."""
     import json
     if STATE.agent is None:
         raise HTTPException(503, "agent not initialised")
 
     def gen():
-        for ev in STATE.agent.stream(body.question, user.id):
-            yield f"event: {ev['type']}\ndata: {json.dumps(ev, default=str)}\n\n"
+        with STATE.lock.read():   # counted, not thread-owned: safe across the thread pool's iterations
+            for ev in STATE.agent.stream(body.question, user.id):
+                yield f"event: {ev['type']}\ndata: {json.dumps(ev, default=str)}\n\n"
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
 @app.post("/v1/agent/ask")
-def agent_ask(body: AskIn, user: User = Depends(current_user)) -> dict:
+@reads
+def agent_ask(body: AskIn, user: User = Depends(current_user), _r: None = Depends(rate("ask"))) -> dict:
     """Full EKIP agent graph: planner -> documents / SQL / web -> synthesize -> verify."""
     if STATE.agent is None:
         raise HTTPException(503, "agent not initialised")
@@ -400,6 +490,7 @@ def agent_ask(body: AskIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/platform")
+@reads
 def platform_info(user: User = Depends(current_user)) -> dict:
     from .platform.config import settings
     from .platform.llm import _BREAKERS
@@ -421,7 +512,7 @@ def metrics() -> PlainTextResponse:
     if STATE.engine is not None:   # refresh operational gauges at scrape time
         from .ops import signals
         try:
-            with STATE.lock:
+            with STATE.lock.read():
                 signals(STATE.engine, STATE.quality)
         except Exception:
             pass
@@ -440,9 +531,14 @@ class SourceIn(BaseModel):
 
 
 @app.post("/v1/sources")
+@writes
 def create_source(body: SourceIn, user: User = Depends(current_user)) -> dict:
     require(user, "owner", "admin")
     e = eng()
+    try:   # an empty owner list is refused here too (CF-07: unowned sources are never indexed)
+        check_grant(user, e.users, body.owner_ids, body.access_groups, body.sensitivity)
+    except GrantError as ex:
+        raise HTTPException(ex.status, str(ex))
     src = Source(f"src-{uuid.uuid4().hex[:10]}", body.title, body.type, body.owner_team, body.owner_ids,
                  body.access_groups, body.sensitivity, body.review_interval_days, date.today().isoformat())
     try:
@@ -459,7 +555,8 @@ class DocumentIn(BaseModel):
 
 
 @app.post("/v1/documents")
-def ingest(body: DocumentIn, user: User = Depends(current_user)) -> dict:
+@writes
+def ingest(body: DocumentIn, user: User = Depends(current_user), _r: None = Depends(rate("document"))) -> dict:
     e = eng()
     src = e.sources.get(body.source_id)
     if not src:
@@ -473,19 +570,27 @@ def ingest(body: DocumentIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.post("/v1/uploads")
-async def upload(file: UploadFile = File(...), owner_team: str = Form(""), owner_ids: str = Form(""),
-                 access_groups: str = Form("all-staff"), type: str = Form("policy"), sensitivity: str = Form("general"),
-                 effective_date: str = Form(""), source_id: str = Form(""), wait: bool = Form(True),
-                 user: User = Depends(current_user)) -> dict:
-    """Upload a file (md, txt, html, MediaWiki xml, docx, pdf, json). An owner is required (CF-07)."""
+def upload(file: UploadFile = File(...), owner_team: str = Form(""), owner_ids: str = Form(""),
+           access_groups: str = Form("all-staff"), type: str = Form("policy"), sensitivity: str = Form("general"),
+           effective_date: str = Form(""), source_id: str = Form(""), wait: bool = Form(True),
+           user: User = Depends(current_user), _r: None = Depends(rate("upload"))) -> dict:
+    """Upload a file (md, txt, html, MediaWiki xml, docx, pdf, json). An owner is required (CF-07).
+
+    A plain `def`, so FastAPI runs it in the thread pool: parsing and ingesting never block the event loop.
+    The body is read only up to the size cap, and parsing runs in a separate, time- and memory-limited
+    process (ingest/sandbox.py)."""
     from .ingest.connectors import event_from_parsed
-    from .ingest.parsers import UnsupportedFormat, parse_bytes
+    from .ingest.parsers import UnsupportedFormat
+    from .ingest.sandbox import ParseTimeout, parse_isolated
     require(user, "owner", "admin")
-    raw = await file.read()
-    if len(raw) > 20_000_000:
-        raise HTTPException(413, "file too large")
+    cap = int(os.environ.get("PROVENANCE_UPLOAD_MAX_BYTES", "20000000"))
+    raw = file.file.read(cap + 1)
+    if len(raw) > cap:
+        raise HTTPException(413, f"file is larger than {cap:,} bytes")
     try:
-        doc = parse_bytes(raw, file.filename or "upload.txt")
+        doc = parse_isolated(raw, file.filename or "upload.txt")
+    except ParseTimeout as ex:
+        raise HTTPException(422, str(ex))
     except UnsupportedFormat as ex:
         raise HTTPException(415, str(ex))
     meta = {"owner_team": owner_team or user.team, "owner_ids": [x for x in owner_ids.split(",") if x] or [user.id],
@@ -498,6 +603,12 @@ async def upload(file: UploadFile = File(...), owner_team: str = Form(""), owner
     existing = eng().sources.get(ev.source_id)
     if existing and user.id not in existing.owner_ids and "admin" not in user.roles:
         raise HTTPException(403, "only the source owner or an admin can add a version")
+    if not existing:   # a new source: check the final owners and audience, front matter included
+        try:
+            check_grant(user, eng().users, list(ev.meta.get("owner_ids") or []), list(ev.meta.get("access_groups") or []),
+                        str(ev.meta.get("sensitivity", "general")))
+        except GrantError as ex:
+            raise HTTPException(ex.status, str(ex))
     if wait:
         t = STATE.worker.run_now([ev])[0]  # type: ignore[union-attr]
     else:
@@ -509,6 +620,7 @@ async def upload(file: UploadFile = File(...), owner_team: str = Form(""), owner
 
 
 @app.get("/v1/ingestion")
+@reads
 def ingestion_status(user: User = Depends(current_user)) -> dict:
     require(user, "admin", "owner")
     w = STATE.worker
@@ -540,6 +652,7 @@ class RepoIn(BaseModel):
 
 
 @app.post("/v1/connectors/repository")
+@writes
 def sync_repo(body: RepoIn, user: User = Depends(current_user)) -> dict:
     """Admin: read CODEOWNERS, deployment manifests and config files as claims (code-versus-documentation)."""
     from .codecheck import CodeConnector
@@ -557,6 +670,7 @@ class ThresholdIn(BaseModel):
 
 
 @app.put("/v1/sources/{sid}/threshold")
+@writes
 def set_threshold(sid: str, body: ThresholdIn, user: User = Depends(current_user)) -> dict:
     """Per-source severity threshold: conflicts below it are suppressed (reversible, audited)."""
     e = eng()
@@ -570,6 +684,7 @@ def set_threshold(sid: str, body: ThresholdIn, user: User = Depends(current_user
 
 
 @app.get("/v1/impact")
+@reads
 def impact(source_id: str = "", entity_id: str = "", days: int = Query(30, ge=1, le=365),
            user: User = Depends(current_user)) -> dict:
     """Change impact: documents and recent answers that depend on a policy or entity (restricted ones redacted)."""
@@ -583,6 +698,7 @@ def impact(source_id: str = "", entity_id: str = "", days: int = Query(30, ge=1,
 
 
 @app.get("/v1/sources/{sid}")
+@reads
 def source_detail(sid: str, user: User = Depends(current_user)) -> dict:
     e = eng()
     s = e.sources.get(sid)
@@ -601,6 +717,7 @@ def source_detail(sid: str, user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/sources")
+@reads
 def source_health(user: User = Depends(current_user)) -> list[dict]:
     """Source health: claims, open conflicts, decay, extraction failures."""
     e = eng()
@@ -628,6 +745,7 @@ def source_health(user: User = Depends(current_user)) -> list[dict]:
 
 
 @app.get("/v1/decay")
+@reads
 def decay(user: User = Depends(current_user)) -> list[dict]:
     e = eng()
     out = []
@@ -649,6 +767,7 @@ class RuleIn(BaseModel):
 
 
 @app.get("/v1/suppression-rules")
+@reads
 def list_rules(user: User = Depends(current_user)) -> list[dict]:
     require(user, "admin")
     e = eng()
@@ -657,6 +776,7 @@ def list_rules(user: User = Depends(current_user)) -> list[dict]:
 
 
 @app.post("/v1/suppression-rules")
+@writes
 def create_rule(body: RuleIn, user: User = Depends(current_user)) -> dict:
     require(user, "admin")
     e = eng()
@@ -674,6 +794,7 @@ def create_rule(body: RuleIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.delete("/v1/suppression-rules/{rid}")
+@writes
 def delete_rule(rid: str, user: User = Depends(current_user)) -> dict:
     require(user, "admin")
     e = eng()
@@ -685,12 +806,14 @@ def delete_rule(rid: str, user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/feedback")
+@reads
 def feedback(user: User = Depends(current_user)) -> list[dict]:
     require(user, "admin", "ml", "owner")
     return eng().feedback
 
 
 @app.post("/v1/feedback/{fid}")
+@writes
 def review_feedback(fid: str, accept: bool, user: User = Depends(current_user)) -> dict:
     """Review a proposed label; one in five items needs a second, independent label."""
     from . import failures
@@ -705,6 +828,7 @@ def review_feedback(fid: str, accept: bool, user: User = Depends(current_user)) 
 
 
 @app.get("/v1/feedback/agreement")
+@reads
 def feedback_agreement(user: User = Depends(current_user)) -> dict:
     from . import failures
     require(user, "admin", "ml")
@@ -712,20 +836,33 @@ def feedback_agreement(user: User = Depends(current_user)) -> dict:
 
 
 @app.post("/v1/digests/run")
+@writes
 def run_digests(user: User = Depends(current_user)) -> list[dict]:
     require(user, "admin")
     return eng().run_digests()
 
 
 @app.get("/v1/notifications/me")
+@reads
 def my_notifications(user: User = Depends(current_user)) -> list[dict]:
     return [asdict(n) for n in eng().notifications if n.recipient_id == user.id][:200]
 
 
 @app.get("/v1/events")
+@reads
 def events(after: int = 0, user: User = Depends(current_user)) -> list[dict]:
     require(user, "admin")
     return eng().store.events(after)
+
+
+@app.get("/v1/audit/verify")
+@reads
+def audit_verify(user: User = Depends(current_user)) -> dict:
+    """Recompute the hash chains of the decision log and the audit log. `head` values are worth
+    recording outside the database: a matching chain then also rules out a full rewrite."""
+    require(user, "admin", "auditor")
+    st = eng().store
+    return {t: st.verify_chain(t) for t in ("decisions", "audit_log")}
 
 
 class WebhookIn(BaseModel):
@@ -734,6 +871,7 @@ class WebhookIn(BaseModel):
 
 
 @app.post("/v1/webhooks")
+@writes
 def add_webhook(body: WebhookIn, user: User = Depends(current_user)) -> dict:
     require(user, "admin")
     sub = Subscription(f"wh-{uuid.uuid4().hex[:8]}", body.url, body.secret)
@@ -743,6 +881,7 @@ def add_webhook(body: WebhookIn, user: User = Depends(current_user)) -> dict:
 
 # ----------------------------------------------------------------------- quality and export
 @app.get("/v1/metrics/quality")
+@reads
 def quality(user: User = Depends(current_user)) -> dict:
     require(user, "admin", "ml", "auditor", "owner")
     e = eng()
@@ -760,6 +899,7 @@ def quality(user: User = Depends(current_user)) -> dict:
 
 # ----------------------------------------------------------------------- suggestions (Phase 4)
 @app.get("/v1/conflicts/{cid}/suggestion")
+@writes
 def suggestion(cid: str, user: User = Depends(current_user)) -> dict:
     """A drafted resolution, labelled as a suggestion. An owner still decides."""
     e = eng()
@@ -775,6 +915,7 @@ class WeightsIn(BaseModel):
 
 
 @app.put("/v1/admin/severity-weights")
+@writes
 def put_weights(body: WeightsIn, user: User = Depends(current_user)) -> dict:
     require(user, "admin")
     try:
@@ -785,6 +926,7 @@ def put_weights(body: WeightsIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.post("/v1/admin/severity-weights/tune")
+@writes
 def tune_weights(apply: bool = False, user: User = Depends(current_user)) -> dict:
     """Grid-search weights against owners' impact ratings; returns the proposal, applies it only when asked."""
     require(user, "admin", "ml")
@@ -804,6 +946,7 @@ class ImpactIn(BaseModel):
 
 
 @app.post("/v1/conflicts/{cid}/impact")
+@writes
 def rate_impact(cid: str, body: ImpactIn, user: User = Depends(current_user)) -> dict:
     e = eng()
     if cid not in e.conflicts:
@@ -821,12 +964,14 @@ class PrefsIn(BaseModel):
 
 
 @app.put("/v1/me/preferences")
+@writes
 def preferences(body: PrefsIn, user: User = Depends(current_user)) -> dict:
     eng().set_digest(user.id, body.digest)
     return {"digest": body.digest}
 
 
 @app.get("/v1/reports/weekly")
+@reads
 def weekly(user: User = Depends(current_user)) -> dict:
     """Pilot report: online metrics, failure-loop summary, labelling agreement."""
     from . import failures
@@ -837,6 +982,7 @@ def weekly(user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/ops")
+@reads
 def ops_signals(user: User = Depends(current_user)) -> dict:
     from .ops import signals
     require(user, "admin", "ml", "auditor")
@@ -859,6 +1005,7 @@ class FailureIn(BaseModel):
 
 
 @app.post("/v1/failures")
+@writes
 def report_failure(body: FailureIn, user: User = Depends(current_user)) -> dict:
     from . import failures
     try:
@@ -869,12 +1016,14 @@ def report_failure(body: FailureIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/failures")
+@reads
 def list_failures(user: User = Depends(current_user)) -> list[dict]:
     require(user, "admin", "ml")
     return [asdict(f) for f in eng().failures.values()]
 
 
 @app.post("/v1/failures/{fid}/case")
+@reads
 def failure_case(fid: str, user: User = Depends(current_user)) -> dict:
     from . import failures
     require(user, "admin", "ml")
@@ -884,6 +1033,7 @@ def failure_case(fid: str, user: User = Depends(current_user)) -> dict:
 
 
 @app.post("/v1/failures/{fid}/status")
+@writes
 def failure_status(fid: str, status: str, user: User = Depends(current_user)) -> dict:
     from . import failures
     require(user, "admin", "ml")
@@ -896,6 +1046,7 @@ def failure_status(fid: str, status: str, user: User = Depends(current_user)) ->
 
 
 @app.get("/v1/benchmarks/v2")
+@reads
 def benchmark_v2(user: User = Depends(current_user)) -> dict:
     from .benchmark.v2 import build
     require(user, "admin", "ml")
@@ -917,6 +1068,7 @@ def run_benchmark(body: RunIn, user: User = Depends(current_user)) -> dict:
 
 
 @app.get("/v1/exports/decisions")
+@reads
 def export(user: User = Depends(current_user), format: str = Query("json", pattern="^(json|csv)$"),
            source_id: str = "", since: str = "", until: str = ""):
     try:
@@ -936,6 +1088,7 @@ def export(user: User = Depends(current_user), format: str = Query("json", patte
 
 
 @app.post("/v1/admin/tick")
+@writes
 def tick(user: User = Depends(current_user)) -> dict:
     require(user, "admin")
     return {"reopened_deferred": eng().tick()}

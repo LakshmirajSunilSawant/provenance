@@ -14,6 +14,11 @@ Supported inputs (EKIP multi-source ingestion):
 
 Parsing never invents text: the output is a re-layout of the source words, so
 claim spans point at words the source actually contains.
+
+Untrusted input: XML with a DOCTYPE (entity expansion) is refused, DOCX archives
+are checked for their unpacked size before anything is read (zip bombs), PDFs
+are capped by page count, and output is capped in length. The API also runs
+parsing in a separate process with a time and memory limit (sandbox.py).
 """
 from __future__ import annotations
 
@@ -41,7 +46,32 @@ class UnsupportedFormat(ValueError):
     pass
 
 
+MAX_UNPACKED_BYTES = 100_000_000     # DOCX: total size of all archive members once unpacked
+MAX_COMPRESSION_RATIO = 200          # DOCX: a member that expands more than this is treated as a bomb
+MAX_PDF_PAGES = 1000
+MAX_TEXT_CHARS = 5_000_000
+
+
+def _xml(data: bytes | str):
+    """Parse XML from an untrusted file. DOCTYPE declarations are refused: none of the supported
+    formats need them, and they are how entity-expansion attacks ("billion laughs") start."""
+    blob = (data if isinstance(data, bytes) else data.encode("utf-8", "ignore")).upper()
+    if b"<!DOCTYPE" in blob or b"<!ENTITY" in blob:
+        raise UnsupportedFormat("XML with a DOCTYPE or entity declarations is not accepted")
+    return ET.fromstring(data)
+
+
+def _cap(doc: "ParsedDoc") -> "ParsedDoc":
+    if len(doc.text) > MAX_TEXT_CHARS:
+        raise UnsupportedFormat(f"document text is longer than {MAX_TEXT_CHARS:,} characters")
+    return doc
+
+
 def parse_bytes(data: bytes, filename: str) -> ParsedDoc:
+    return _cap(_parse(data, filename))
+
+
+def _parse(data: bytes, filename: str) -> ParsedDoc:
     name = filename.lower()
     stem = Path(filename).stem.replace("_", " ").replace("-", " ").strip() or "Untitled"
     if name.endswith((".md", ".markdown", ".txt")):
@@ -154,7 +184,7 @@ def _html(text: str, stem: str) -> ParsedDoc:
 # ---------------------------------------------------------------------- mediawiki
 def _mediawiki(text: str, stem: str) -> ParsedDoc:
     try:
-        root = ET.fromstring(text)
+        root = _xml(text)
     except ET.ParseError as e:
         raise UnsupportedFormat(f"not a MediaWiki export: {e}")
     ns = re.match(r"\{.*\}", root.tag)
@@ -184,10 +214,19 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 def _docx(data: bytes, stem: str) -> ParsedDoc:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
-        xml = z.read("word/document.xml")
-    except (zipfile.BadZipFile, KeyError) as e:
+        infos = z.infolist()
+    except zipfile.BadZipFile as e:
         raise UnsupportedFormat(f"not a DOCX file: {e}")
-    root = ET.fromstring(xml)
+    if sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
+        raise UnsupportedFormat("DOCX unpacks to more than 100 MB")
+    for i in infos:
+        if i.compress_size and i.file_size / i.compress_size > MAX_COMPRESSION_RATIO and i.file_size > 1_000_000:
+            raise UnsupportedFormat(f"DOCX member {i.filename} is compressed suspiciously well (possible zip bomb)")
+    try:
+        xml = z.read("word/document.xml")
+    except KeyError as e:
+        raise UnsupportedFormat(f"not a DOCX file: {e}")
+    root = _xml(xml)
     lines, title = [], ""
     for p in root.iter(f"{_W}p"):
         style = p.find(f"{_W}pPr/{_W}pStyle")
@@ -205,7 +244,7 @@ def _docx(data: bytes, stem: str) -> ParsedDoc:
         else:
             lines.append(text)
     try:
-        core = ET.fromstring(z.read("docProps/core.xml"))
+        core = _xml(z.read("docProps/core.xml"))
         dc_title = next((e.text for e in core if e.tag.endswith("}title") and e.text), "")
     except KeyError:
         dc_title = ""
@@ -222,6 +261,8 @@ def _pdf(data: bytes, stem: str) -> ParsedDoc:
     except ImportError as e:
         raise UnsupportedFormat("PDF support needs pypdf (pip install pypdf)") from e
     reader = PdfReader(io.BytesIO(data))
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise UnsupportedFormat(f"PDF has more than {MAX_PDF_PAGES} pages")
     title = (reader.metadata.title if reader.metadata and reader.metadata.title else "") or stem
     lines = [f"# {title}"]
     for page in reader.pages:
