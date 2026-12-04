@@ -22,7 +22,7 @@ About 10,000 lines of Python in `provenance/` and `tests/`. Git: private GitHub 
 ## Commands
 
 ```bash
-.venv/Scripts/python -m pytest -q             # 124 tests. Postgres/Qdrant tests are skipped if the containers are down
+.venv/Scripts/python -m pytest -q             # 130 tests. Postgres/Qdrant tests are skipped if the containers are down
 .venv/Scripts/python -m provenance eval       # generated benchmark: seed 7 (tuning) and seed 1337 (same templates), all gates
 .venv/Scripts/python -m provenance eval-docs  # hand-written set in evaluation/: the honest detection number
 .venv/Scripts/python -m provenance audit-verify --db data/provenance.db
@@ -93,20 +93,20 @@ Deploy: `Dockerfile`, `docker-compose.yml`, `deploy/` (Prometheus config, Grafan
 - **Hand-written documents (`evaluation/handwritten-v1`): precision 1.000, recall 0.111 (2 of 18), 7 of 36 labelled statements yield a claim.** This is the number to quote.
 - Generated benchmark, seed 7 (used for tuning): precision 1.000, recall 0.939, 0 false positives on 2,106 hard-negative pairs, NDCG@10 0.827, 0 blended answers, 0 access leaks. All gates pass. It shares templates with the extractor, so it shows the plumbing works, not quality.
 - Seed 1337 (same templates): precision 1.000, recall 0.919. All gates pass.
-- Retrieval with production models (84 questions per split, re-measured after the query-cache fix; full table in `README.md` and `reports/results.md`): dev recall hashed 0.808, BGE 0.863, hybrid RRF 0.862 (MRR 0.979, 21.5 ms p95), hybrid + cross-encoder 0.886 (MRR 0.951, 323 ms p95). Hidden split: BGE 0.846, cross-encoder 0.867.
+- Retrieval with production models (84 questions per split, re-measured after the query-cache fix; full table in `docs/results.md` and `reports/results.md`): dev recall hashed 0.808, BGE 0.863, hybrid RRF 0.862 (MRR 0.979, 21.5 ms p95), hybrid + cross-encoder 0.886 (MRR 0.951, 323 ms p95). Seed 1337: BGE 0.846, cross-encoder 0.867.
 - Qdrant client 1.20 against the pinned v1.13.2 server prints a version-compatibility warning; tests pass. Upgrading the server image would silence it.
 
 ## Unfinished work, in order
 
 All PRD features are implemented. The open problem is detection quality on real writing.
 
-1. Extraction on real documents: run `PROVENANCE_EXTRACTOR=hybrid` with a real model on `evaluation/handwritten-v1` and report accuracy and cost per document. Improve the rules only against a separate development set. Collect a real, double-labelled set (steps in `evaluation/README.md`).
+1. Extraction on real documents. A development set of real pages now exists: `evaluation/gitlab-handbook-dev` (10 GitLab handbook pages, 11 conflicts, 10 look-alikes; rules give recall 0.091, precision 0.5). Tune against it, then run `handwritten-v1` once. Next: run `PROVENANCE_EXTRACTOR=hybrid` with a real model on both sets and report accuracy and cost per document. The user will supply a non-Anthropic key; use `PROVENANCE_LLM=openai-compatible` (`PROVENANCE_OPENAI_BASE_URL`, `PROVENANCE_OPENAI_API_KEY` in a gitignored `.env`), change default model names, and check that the provider supports `json_schema` structured output.
 2. The engine keeps state in memory, so one process owns a database (lease enforced). Moving claims, conflicts and blocks into indexed tables queried in place would allow replicas; not started.
-3. The Postgres side of the hash chain and the advisory-lock lease has not run locally (Docker was down this session); CI's Postgres service covers the store tests, but `acquire_writer_lease` on Postgres has no test.
+3. Done 2026-12-04: Postgres tests for the hash chain (tamper detection, reopen, upgrade of an old schema) and the advisory-lock lease (second holder refused, other schema allowed, released when the connection closes) pass locally and in CI's Postgres service.
 4. Run the LLM paths against a real model (set `ANTHROPIC_API_KEY` and `PROVENANCE_LLM=anthropic`): the gates with `LLMJudge`, `eval --llm-baseline`, the self-preference check (needs a second judge family), `PROVENANCE_EXTRACTOR=hybrid` and `PROVENANCE_CANONICALIZATION=llm` on the benchmark.
 2. A real pilot corpus for benchmark v2, labelled with `docs/labelling-guidelines.md`.
-3. Test the S3 snapshot backend against MinIO.
-4. Deploy the public demo (prepared 2026-12-03, not deployed): `deploy/demo/Dockerfile` (480 MB, offline components, ~140 MB RAM, verified locally with Docker) and `fly.toml`. `flyctl` is not installed and needs the user's Fly account (`fly auth login`). Demo mode (`PROVENANCE_DEMO_MODE=1`) blocks connectors, uploads, document/source writes, webhooks, benchmark runs and admin configuration. Vercel was ruled out (stateful server, single instance).
+3. Done 2026-12-04: `test_snapshots_on_s3_compatible_storage` passes against SeaweedFS (`docker run -d --name prov-s3 -p 8333:8333 chrislusf/seaweedfs:latest server -s3 -dir=/data`; from Git Bash prefix `MSYS_NO_PATHCONV=1`). MinIO images are no longer pullable from Docker Hub or quay.io. CI has no S3 service, so the test skips there.
+4. Fly deploy: dropped by the user on 2026-12-04 (run everything locally with `docker compose`). Prepared files kept: `deploy/demo/Dockerfile` (480 MB, offline components, ~140 MB RAM, verified locally with Docker) and `fly.toml`. `flyctl` is not installed and needs the user's Fly account (`fly auth login`). Demo mode (`PROVENANCE_DEMO_MODE=1`) blocks connectors, uploads, document/source writes, webhooks, benchmark runs and admin configuration. Vercel was ruled out (stateful server, single instance).
 
 ## Known caveats to keep stating honestly
 
@@ -116,6 +116,19 @@ All PRD features are implemented. The open problem is detection quality on real 
 - Extraction scores on the generated benchmark are inflated: the generator and the rule extractor share sentence templates. On hand-written documents recall is 0.111.
 - Seed 1337 guards against overfitting thresholds, not templates. Do not call it a hidden test set.
 - The canonicalizer misses pure synonyms (for example "training budget" vs "learning and development budget"). These go to the review queue, and Q&A widens its search to queued entities so they can't hide a conflict.
+
+## LLM provider (2026-12-04)
+
+The user supplied a DeepSeek key, stored only in the gitignored `.env` (the CLI now loads `.env`; tests set `PROVENANCE_NO_DOTENV=1` so they never read it). Settings: `PROVENANCE_LLM=openai-compatible`, base URL `https://api.deepseek.com`, models `deepseek-v4-pro` (generation) and `deepseek-flash` (judge), `PROVENANCE_OPENAI_JSON_MODE=json_object` (schema goes in the prompt). On 2026-12-04 the account balance was $0.00 and every call returned `insufficient_balance_error`, so no LLM path has run yet. Add DeepSeek prices with `PROVENANCE_PRICES` before reporting cost. The key was pasted in chat; the user was told to rotate it.
+
+## LLM run status (2026-12-04, end of session)
+
+- OpenRouter key in `.env` (free tier: free models only, 50 requests a day, $0 credit). Model `nvidia/nemotron-3.5-super-vl:free`, JSON mode `json_schema`. DeepSeek settings are kept commented out in `.env` (balance $0).
+- New: `eval-docs --extractor rules|llm|hybrid`; `PROVENANCE_EXTRACT_BATCH_CHARS` groups neighbouring sections per request; `eval-docs` warns and lists sections that failed extraction.
+- The first hybrid run on `gitlab-handbook-dev` (batch 10,000 chars) took 27 min and hit the 50/day limit, so it is incomplete and unscored. Next: rerun when the quota resets (or after the user adds credit; $10 of OpenRouter credit raises free models to 1,000 requests a day), with a larger batch size to stay under 50 calls. Then run `handwritten-v1` once.
+- Known LLM-extractor issue on real pages: any `status` claim that is not a rename becomes `retired`, so "reimbursable" or "prohibited" become retirement claims. Fix before trusting LLM status claims.
+- README was rewritten (short overview, screenshot `docs/images/inbox.png`); detail moved to `docs/reference.md`, `docs/deployment.md`, `docs/results.md`.
+- Git history was rewritten and force-pushed to drop Claude co-author lines. Never add Claude attribution to commits or PRs (user instruction). Local branch `backup-before-coauthor-removal` holds the old history, never pushed; delete when the user agrees.
 
 ## Gotchas found this session
 

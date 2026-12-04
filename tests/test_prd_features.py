@@ -107,6 +107,56 @@ def test_folder_connector_requires_owner_and_ingests(tmp_path):
         apply_event(eng, event_from_parsed(parse_bytes(b"# x\n\nThe cap is 1 day.\n", "x.md"), {}, b"", "x.md", "t", "k"))
 
 
+S3_ENDPOINT = __import__("os").environ.get("PROVENANCE_TEST_S3", "http://localhost:8333")
+
+
+def _s3_up() -> bool:
+    try:
+        import boto3  # noqa: F401
+        import httpx
+        return httpx.get(S3_ENDPOINT, timeout=2).status_code < 500
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _s3_up(), reason="S3-compatible server not reachable")
+def test_snapshots_on_s3_compatible_storage(tmp_path, monkeypatch):
+    """Runs against any S3 API (CI or a local MinIO/SeaweedFS container on PROVENANCE_TEST_S3)."""
+    import uuid
+    import boto3
+    monkeypatch.setenv("PROVENANCE_S3_ENDPOINT", S3_ENDPOINT)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", __import__("os").environ.get("AWS_ACCESS_KEY_ID", "test"))
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", __import__("os").environ.get("AWS_SECRET_ACCESS_KEY", "test"))
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    bucket = "prov-" + uuid.uuid4().hex[:8]
+    s3 = boto3.client("s3", endpoint_url=S3_ENDPOINT)
+    s3.create_bucket(Bucket=bucket)
+    try:
+        snaps = SnapshotStore(f"s3://{bucket}/team/snaps")
+        ref = snaps.put(b"hello", ".md")
+        assert ref.startswith("sha256:") and ref.endswith(".md")
+        assert snaps.put(b"hello", ".md") == ref                     # content-addressed, idempotent
+        assert snaps.get(ref) == b"hello"
+        keys = [o["Key"] for o in s3.list_objects_v2(Bucket=bucket)["Contents"]]
+        assert len(keys) == 1 and keys[0].startswith("team/snaps/")
+        (tmp_path / "repo" / "src").mkdir(parents=True)
+        (tmp_path / "repo" / "src" / "a.py").write_text("X = 1\n")
+        tree = snaps.put_tree(tmp_path / "repo")
+        assert tree == snaps.put_tree(tmp_path / "repo") and snaps.get(tree)[:5] == b"src/a"
+        # the ingestion path stores the exact bytes it parsed
+        (tmp_path / "hr").mkdir()
+        (tmp_path / "hr" / ".provenance.yaml").write_text("owner_team: People Ops\nowner_ids: [alice]\naccess_groups: [all-staff]\n")
+        (tmp_path / "hr" / "meals.md").write_text("# Meals Memo\n\n## Meals\n\nFor employees in the EU, the international travel meal allowance is $80 per day.\n")
+        events, _ = FolderConnector(tmp_path / "hr").scan()
+        eng = load_all(make_engine())
+        rep = apply_event(eng, events[0], snaps)
+        assert snaps.get(eng.versions[rep.version_id].snapshot) == events[0].raw
+    finally:
+        for o in s3.list_objects_v2(Bucket=bucket).get("Contents", []):
+            s3.delete_object(Bucket=bucket, Key=o["Key"])
+        s3.delete_bucket(Bucket=bucket)
+
+
 def test_sql_connector_renders_rows_read_only(tmp_path):
     db = tmp_path / "w.db"
     c = sqlite3.connect(db)
@@ -171,6 +221,24 @@ def test_llm_extractor_locates_spans_retries_and_logs_failures():
     failing = ScriptedLLM([LLMUnavailable("down"), LLMUnavailable("down")] * 5)
     res2 = LLMExtractor(failing).extract(content, secs)
     assert not res2.claims and res2.failures and res2.failures[0]["error"] == "down"
+
+
+def test_llm_extractor_batches_neighbouring_sections():
+    from provenance.extract import parse_sections
+    content = ("# Policy\n\n## Meals\n\nTeam meals are capped at $80 per person.\n\n"
+               "## Hotels\n\nHotel stays are capped at $300 per night.\n\n## Phones\n\nPhone bills are covered up to $100.\n")
+    secs = parse_sections(content)
+    out = {"claims": [
+        {"subject": "team meal cap", "kind": "amount", "value_text": "$80 per person", "quote": "Team meals are capped at $80 per person."},
+        {"subject": "hotel cap", "kind": "amount", "value_text": "$300 per night", "quote": "Hotel stays are capped at $300 per night."}]}
+    llm = ScriptedLLM([out, {"claims": []}])
+    res = LLMExtractor(llm, batch_chars=130).extract(content, secs)
+    assert len(llm.seen) == 2                              # 4 sections, 2 requests
+    assert "## Meals" in llm.seen[0][1][1] and "## Hotels" in llm.seen[0][1][1]
+    assert [c.section for c in res.claims] == ["Meals", "Hotels"]
+    one = ScriptedLLM([{"claims": []}] * 10)
+    LLMExtractor(one, batch_chars=0).extract(content, secs)
+    assert len(one.seen) == 3                              # unbatched: one per non-empty section
 
 
 def test_hybrid_extractor_adds_only_uncovered_sentences_and_engine_logs_failures():
@@ -270,6 +338,12 @@ def test_openai_compatible_client_structured_and_errors():
     assert out.n == 3 and h.bodies[0][0].endswith("/chat/completions")
     assert h.bodies[0][1]["response_format"]["json_schema"]["name"] == "P"
     assert h.bodies[0][1]["messages"][1] == {"role": "user", "content": "q"}
+    h2 = FakeHTTP('{"n": 4}')
+    jo = OpenAICompatChat("http://x/v1", "m", client=h2, json_mode="json_object")
+    assert ResilientLLM(jo, provider="oc-jo").structured(P, [("human", "q")]).n == 4
+    sent = h2.bodies[0][1]
+    assert sent["response_format"] == {"type": "json_object"}
+    assert sent["messages"][0]["role"] == "system" and '"n"' in sent["messages"][0]["content"]
     bad = OpenAICompatChat("http://x/v1", "m", client=FakeHTTP("not json"))
     with pytest.raises(LLMUnavailable):
         ResilientLLM(bad, provider="oc-bad", attempts=1).structured(P, [("human", "q")])
@@ -571,3 +645,12 @@ def test_demo_mode_blocks_server_side_routes(client, monkeypatch):
     assert c.get("/v1/platform", headers=H("emp")).json()["demo_mode"] is True
     monkeypatch.setenv("PROVENANCE_DEMO_MODE", "0")
     assert c.post("/v1/uploads", headers=H("bob"), files=files, data={"owner_team": "IT"}).status_code == 200
+
+
+def test_eval_docs_reports_sections_that_failed_extraction():
+    from provenance.benchmark.external import evaluate_folder, report_markdown
+    llm = ScriptedLLM([LLMUnavailable("429 rate limited")] * 400)
+    r = evaluate_folder("evaluation/gitlab-handbook-dev",
+                        extractor=HybridExtractor(RuleExtractor(), LLMExtractor(llm, batch_chars=200000)))
+    assert r["extraction_failures"] and r["extraction_failures"][0]["error"] == "429 rate limited"
+    assert "failed extraction, so this run is incomplete" in report_markdown(r)

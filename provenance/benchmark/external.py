@@ -164,6 +164,8 @@ def evaluate_folder(folder: str | Path, extractor=None) -> dict:
         "non_conflicts_flagged": f"{neg_flagged}/{len(negatives)}",
         "recall_by_type": {t: f"{v['found']}/{v['labelled']}" for t, v in sorted(by_type.items())},
         "hits": hits, "misses": misses, "false_positives": false_pos,
+        "extraction_failures": [{"doc": f.get("source_id"), "section": f.get("section", ""), "error": str(f.get("error", ""))[:200]}
+                                for f in eng.extraction_failures],
     }
 
 
@@ -183,6 +185,11 @@ def report_markdown(r: dict) -> str:
              f"| {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} | {r['tp']} | {r['fp']} | {r['fn']} | "
              f"{r['labelled_statements_with_a_claim']} | {r['non_conflicts_flagged']} |", "",
              "Recall by labelled type: " + ", ".join(f"{k} {v}" for k, v in r["recall_by_type"].items()) + ".", ""]
+    fails = r.get("extraction_failures") or []
+    if fails:
+        lines += [f"**{len(fails)} section(s) failed extraction, so this run is incomplete.** "
+                  "A provider error (such as a rate limit) drops the section, not the run. First errors:", ""]
+        lines += [f"- {f['doc']} / {f['section']}: {f['error']}" for f in fails[:5]] + [""]
     if r["misses"]:
         lines += ["### Missed conflicts", ""]
         for m in r["misses"]:

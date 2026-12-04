@@ -61,6 +61,8 @@ def report_markdown(r: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .platform.config import load_env_file
+    load_env_file()
     p = argparse.ArgumentParser(prog="provenance", description="Knowledge conflict and decay detection")
     sub = p.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("generate", help="write a benchmark case to disk (never overwrites a different case)")
@@ -102,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     ed.add_argument("folder", nargs="?", default="evaluation/handwritten-v1")
     ed.add_argument("--json", help="write the full report JSON here")
     ed.add_argument("--markdown", help="write a markdown report here")
+    ed.add_argument("--extractor", choices=["rules", "llm", "hybrid"], default="rules",
+                    help="claim extractor; llm and hybrid need PROVENANCE_LLM (see .env)")
     av = sub.add_parser("audit-verify", help="recompute the hash chains of the decision and audit logs")
     av.add_argument("--db", default="data/provenance.db")
     s = sub.add_parser("serve", help="run the API and web UI")
@@ -246,11 +250,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "eval-docs":
         from .benchmark.evaluate import _commit
         from .benchmark.external import evaluate_folder, report_markdown as ext_md
-        r = evaluate_folder(args.folder)
+        extractor = None
+        if args.extractor != "rules":
+            from .extract import make_extractor
+            extractor = make_extractor(args.extractor)
+        r = evaluate_folder(args.folder, extractor=extractor)
+        r["extractor"] = getattr(extractor, "name", "rules")
         r["commit"] = _commit()
         print(f"[{args.folder} @ {r['commit']}] precision {r['precision']:.3f} recall {r['recall']:.3f} f1 {r['f1']:.3f} "
               f"(tp {r['tp']} fp {r['fp']} fn {r['fn']}); labelled statements with a claim "
               f"{r['labelled_statements_with_a_claim']}; non-conflicts flagged {r['non_conflicts_flagged']}")
+        if r.get("extraction_failures"):
+            print(f"  WARNING: {len(r['extraction_failures'])} section(s) failed extraction; the run is incomplete "
+                  f"(first error: {r['extraction_failures'][0]['error']})")
         if args.json:
             Path(args.json).write_text(json.dumps(r, indent=1, default=str), encoding="utf-8")
         if args.markdown:

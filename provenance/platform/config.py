@@ -19,6 +19,28 @@ import os
 from dataclasses import dataclass, field
 
 
+def load_env_file(path: str = ".env") -> list[str]:
+    """Read KEY=VALUE lines from a local, gitignored .env into the environment.
+
+    Variables already set win, so a shell or deployment can override the file.
+    PROVENANCE_NO_DOTENV=1 turns this off (the test suite sets it, so tests never
+    pick up real credentials). Returns the names it set."""
+    if os.environ.get("PROVENANCE_NO_DOTENV") == "1" or not os.path.isfile(path):
+        return []
+    set_ = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key, value = key.strip(), value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+                set_.append(key)
+    return set_
+
+
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
 

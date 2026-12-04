@@ -39,11 +39,15 @@ def _to_wire(messages) -> list[dict]:
 
 class OpenAICompatChat:
     def __init__(self, base_url: str, model: str, api_key: str = "", max_tokens: int = 4096, timeout: float = 60,
-                 client=None):
+                 client=None, json_mode: str | None = None):
+        import os
         import httpx
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.max_tokens = max_tokens
+        # json_schema: the server enforces the schema (OpenAI, vLLM). json_object: the server only
+        # guarantees valid JSON, so the schema goes into the prompt (DeepSeek and others).
+        self.json_mode = json_mode or os.environ.get("PROVENANCE_OPENAI_JSON_MODE", "json_schema")
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.client = client or httpx.Client(timeout=timeout, headers=headers)
 
@@ -65,9 +69,15 @@ class OpenAICompatChat:
 
         class _Runnable:
             def invoke(self, messages):
-                body = {"model": chat.model, "messages": _to_wire(messages), "max_tokens": chat.max_tokens,
-                        "response_format": {"type": "json_schema",
-                                            "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}}
+                wire = _to_wire(messages)
+                if chat.json_mode == "json_object":
+                    wire = [{"role": "system", "content": "Reply with one JSON object only, no prose, matching this "
+                             "JSON Schema:\n" + json.dumps(schema.model_json_schema())}] + wire
+                    fmt = {"type": "json_object"}
+                else:
+                    fmt = {"type": "json_schema",
+                           "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()}}
+                body = {"model": chat.model, "messages": wire, "max_tokens": chat.max_tokens, "response_format": fmt}
                 raw = chat._msg(chat._post(body))
                 try:
                     parsed, err = schema.model_validate(json.loads(raw.content)), None

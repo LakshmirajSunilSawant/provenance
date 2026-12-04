@@ -6,6 +6,13 @@ The generated benchmark (`python -m provenance eval`) builds its documents from 
 python -m provenance eval-docs evaluation/handwritten-v1 --markdown reports/handwritten-v1.md
 ```
 
+## The sets
+
+| Set | Documents | Use |
+| --- | --- | --- |
+| [`gitlab-handbook-dev`](gitlab-handbook-dev/README.md) | 10 real pages from GitLab's public handbook, 11 conflicts | Development: improve extraction against it |
+| `handwritten-v1` | 14 written for a fictional company, 18 conflicts | Held out: run once after a change, never tune against it |
+
 ## handwritten-v1
 
 The set has 14 documents from a fictional company: policies, a handbook, an FAQ, runbooks, a price list, a sales playbook, a support handbook, an SLA and an architecture page. They contain 18 labelled conflicts and 13 labelled look-alikes that are not conflicts: different scopes, the same value written differently, historical values, and a reminder date next to a deadline.

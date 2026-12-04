@@ -1,4 +1,7 @@
+import os
 from datetime import date
+
+os.environ["PROVENANCE_NO_DOTENV"] = "1"   # never load real credentials from .env, here or in CLI subprocesses
 
 import pytest
 

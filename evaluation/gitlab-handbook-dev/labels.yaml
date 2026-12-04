@@ -1,0 +1,106 @@
+# GitLab handbook development set. See README.md for how it was made and its limits.
+# This set may be used for tuning. handwritten-v1 may not.
+as_of: 2026-12-01
+
+users:
+  - {id: ap, name: Accounts Payable, groups: [all-staff], roles: [owner], team: Finance}
+  - {id: fin, name: Finance Ops, groups: [all-staff], roles: [owner], team: Finance}
+  - {id: tr, name: Total Rewards, groups: [all-staff], roles: [owner], team: Total Rewards}
+  - {id: ld, name: Learning and Development, groups: [all-staff], roles: [owner], team: Learning and Development}
+  - {id: sec, name: Security Compliance, groups: [all-staff], roles: [owner], team: Security}
+  - {id: ppl, name: People Operations, groups: [all-staff], roles: [owner], team: People}
+
+# Most conflicts pair the expenses page as it stood on 2023-06-19 with the page today.
+# Both versions are real; putting the old one beside the new one simulates a stale
+# copy that is still published (an exported PDF, a wiki mirror, a team's onboarding doc).
+conflicts:
+  - id: g01
+    type: value
+    a: {doc: expenses-2023, quote: "The maximum monthly limit to be reimbursed is $5K USD (or local currency equivalent)."}
+    b: {doc: expenses, quote: "The maximum monthly limit to be reimbursed is $10K USD (or local currency equivalent)."}
+  - id: g02
+    type: value
+    a: {doc: expenses-2023, quote: "$50 limit per person for lunch and $100 limit per person for dinner."}
+    b: {doc: expenses, quote: "- $80 limit per person per meal.\n- All Participants should be added"}
+  - id: g03
+    type: value
+    a: {doc: expenses-2023, quote: "$100 per day.</td>"}
+    b: {doc: expenses, quote: "Meals while traveling on Company business  are reimbursable, up to $120 USD (or local equivalent currency) per day."}
+  - id: g04
+    type: value
+    a: {doc: expenses-2023, quote: "$15.00 per month."}
+    b: {doc: expenses, quote: "Limit is set at $50.00 per month."}
+  - id: g05
+    type: value
+    a: {doc: expenses-2023, quote: "Policy is set at $80, anything over that amount will still be considered for approval"}
+    b: {doc: expenses, quote: "as well as business use.
+- Policy is set at $100 - claims above this amount will not be reimbursed."}
+  - id: g06
+    type: value
+    a: {doc: expenses-2023, quote: "Policy is set at $50, anything over that amount will still be considered for approval"}
+    b: {doc: expenses, quote: "vital to their position.
+- Policy is set at $100 - claims above this amount will not be reimbursed."}
+  - id: g07
+    type: value
+    a: {doc: expenses-2023, quote: "Small purchases for marketing events which are under $2,500 USD"}
+    b: {doc: expenses, quote: "Small purchases for marketing events which are under $5,000 USD"}
+  - id: g08
+    type: value
+    a: {doc: expenses-2023, quote: "Ground Transportation (taxis, ubers) at $100 per round trip."}
+    b: {doc: expenses, quote: "Ground Transportation (taxis, ubers) at $300 limit per round trip"}
+  - id: g09
+    type: value
+    a: {doc: expenses-2023, quote: "Fuel, mileage, parking, tolls at $75 limit per day."}
+    b: {doc: expenses, quote: "Parking and tolls  at $150 limit per day."}
+  - id: g10
+    type: value
+    note: the old page reimburses a personal VPN up to $150 a year; the new one no longer reimburses it at all
+    a: {doc: expenses-2023, quote: "Policy is set at $150 per year."}
+    b: {doc: expenses, quote: "GitLab no longer reimburses personal VPN subscriptions"}
+  - id: g11
+    type: value
+    note: both pages are current; the expenses page limits team meals to $80 a person, the card policy to $100
+    a: {doc: expenses, quote: "- $80 limit per person per meal.\n- Tips are acceptable"}
+    b: {doc: corporate-credit-cards, quote: "Team meals of up to 20 people which should not exceed $100 per person"}
+
+non_conflicts:
+  - id: gn01
+    why: same value, written differently
+    a: {doc: expenses-2023, quote: "- $700.00 Limit per month."}
+    b: {doc: expenses, quote: "$700.00 Limit per month."}
+  - id: gn02
+    why: same value in both versions
+    a: {doc: expenses-2023, quote: "Qualified gifts are capped at $125 per transaction."}
+    b: {doc: corporate-credit-cards, quote: "Gifts can be purchased for significant life events up to $125 USD."}
+  - id: gn03
+    why: same value in both versions, written differently
+    a: {doc: expenses-2023, quote: "For Year 1 ($1,500.00) Stipend through Virtual Card."}
+    b: {doc: expenses, quote: "new hires will receive a 1,500 USD (or equivalent local currency) stipend"}
+  - id: gn04
+    why: same value in both versions, written differently
+    a: {doc: expenses-2023, quote: "Year 2 onwards ($500.00) - Expensed via Navan."}
+    b: {doc: expenses, quote: "Existing Team Members will get a yearly refresh of 500 USD"}
+  - id: gn05
+    why: same deadline; the new version only adds a manager exception
+    a: {doc: expenses-2023, quote: "Expense claims over 90 days from purchase date will not be reimbursed."}
+    b: {doc: spending-company-money, quote: "expense claims over 90 days from purchase date will not be reimbursed unless approved by your Manager"}
+  - id: gn06
+    why: same yearly cap for training in three places
+    a: {doc: expenses-2023, quote: "All costs associated with training or tuition are reimbursable (up to $10K)"}
+    b: {doc: growth-and-development, quote: "Team members can be reimbursed for up to $10,000 per calendar year"}
+  - id: gn07
+    why: different units; a daily allowance for one's own meals vs a per-meal limit for team meals
+    a: {doc: expenses, quote: "up to $120 USD (or local equivalent currency) per day"}
+    b: {doc: expenses, quote: "- $80 limit per person per meal.\n- Tips are acceptable"}
+  - id: gn08
+    why: different scope; base referral bonus vs a dated Account Executive incentive
+    a: {doc: incentives, quote: "base referral bonus for a new hire."}
+    b: {doc: incentives, quote: "$7,000 for referrals hired to Commercial or New Business Account Executive roles"}
+  - id: gn09
+    why: same waiting period in both versions
+    a: {doc: incentives-2022, quote: "once the new team member has been with the company for 3 months"}
+    b: {doc: incentives, quote: "once the new team member has been employed with the company for 3 months"}
+  - id: gn10
+    why: different scope; the card limit is per card per month, the reimbursement limit is per team member per month
+    a: {doc: corporate-credit-cards, quote: "allotted monthly $10K USD (or local currency) limit"}
+    b: {doc: expenses, quote: "The maximum monthly limit to be reimbursed is $10K USD"}

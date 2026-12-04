@@ -276,6 +276,83 @@ def test_engine_on_postgres_with_append_only_decisions():
         eng.store.db.commit()
 
 
+@pytest.fixture
+def pg_schema():
+    import uuid
+    import psycopg
+    schema = "t_" + uuid.uuid4().hex[:8]
+    yield schema
+    with psycopg.connect(PG, autocommit=True) as con:
+        con.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+
+
+@pytest.mark.skipif(not _pg_up(), reason="PostgreSQL not reachable")
+def test_postgres_logs_are_hash_chained_and_tampering_shows(pg_schema):
+    from provenance.store import PostgresStore
+    st = PostgresStore(PG, pg_schema)
+    for i in range(3):
+        st.audit("u", "rule.create", {"i": i, "note": "ünïcode"}, f"2026-01-0{i + 1}")
+    st.append_decision({"id": "d1", "conflict_id": "c1", "action": "defer", "created_at": "2026-01-05"})
+    assert st.verify_chain("audit_log")["ok"] and st.verify_chain("audit_log")["checked"] == 3
+    assert st.verify_chain("decisions")["ok"] and st.verify_chain("decisions")["checked"] == 1
+    with pytest.raises(Exception, match="append-only"):
+        st.db.execute("UPDATE audit_log SET actor='x' WHERE seq=2")
+    st.db.rollback()
+    # a reopened store continues the chain from the stored head
+    st2 = PostgresStore(PG, pg_schema)
+    assert st2.chain_head() == st.chain_head()
+    st2.audit("u", "rule.delete", {}, "2026-01-06")
+    assert st2.verify_chain()["ok"] and st2.verify_chain()["checked"] == 4
+    # someone with full control disables the trigger and edits a row: the chain shows where
+    seq = st2.db.execute("SELECT seq FROM audit_log ORDER BY seq OFFSET 1 LIMIT 1").fetchone()[0]
+    st2.db.execute("ALTER TABLE audit_log DISABLE TRIGGER audit_append_only")
+    st2.db.execute("UPDATE audit_log SET body='{\"i\": 99}' WHERE seq=%s", (seq,))
+    st2.db.commit()
+    v = PostgresStore(PG, pg_schema).verify_chain("audit_log")
+    assert not v["ok"] and v["first_bad_seq"] == seq
+    st.db.close()
+    st2.db.close()
+
+
+@pytest.mark.skipif(not _pg_up(), reason="PostgreSQL not reachable")
+def test_postgres_audit_chain_upgrades_an_old_schema(pg_schema):
+    import psycopg
+    from provenance.store import PostgresStore
+    with psycopg.connect(PG, autocommit=True) as con:
+        con.execute(f'CREATE SCHEMA "{pg_schema}"')
+        con.execute(f'CREATE TABLE "{pg_schema}".audit_log (seq BIGSERIAL PRIMARY KEY, actor TEXT NOT NULL, '
+                    'action TEXT NOT NULL, body JSONB NOT NULL, created_at TEXT NOT NULL)')
+        con.execute(f"""INSERT INTO "{pg_schema}".audit_log(actor,action,body,created_at) VALUES ('u','old','{{}}','2025-01-01')""")
+    st = PostgresStore(PG, pg_schema)
+    st.audit("u", "new", {}, "2026-01-01")
+    v = st.verify_chain()
+    assert v["ok"] and v["legacy_unchained"] == 1 and v["checked"] == 1
+    st.db.close()
+
+
+@pytest.mark.skipif(not _pg_up(), reason="PostgreSQL not reachable")
+def test_postgres_one_server_per_schema(pg_schema):
+    import uuid
+    from provenance.store import PostgresStore
+    a = PostgresStore(PG, pg_schema)
+    a.acquire_writer_lease()
+    b = PostgresStore(PG, pg_schema)
+    with pytest.raises(RuntimeError, match="another Provenance process"):
+        b.acquire_writer_lease()
+    other = "t_" + uuid.uuid4().hex[:8]                   # a different schema is a different lease
+    c = PostgresStore(PG, other)
+    try:
+        c.acquire_writer_lease()
+    finally:
+        c.db.execute(f'DROP SCHEMA "{other}" CASCADE')
+        c.db.commit()
+        c.db.close()
+    # the lease belongs to the connection: when the first process goes away, the next one gets it
+    a.db.close()
+    b.acquire_writer_lease()
+    b.db.close()
+
+
 def _pg_engine(schema):
     from provenance.store import open_store
     e = make_engine()
