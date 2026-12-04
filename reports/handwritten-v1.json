@@ -1,0 +1,291 @@
+{
+ "folder": "evaluation/handwritten-v1",
+ "documents": 14,
+ "failed_documents": [],
+ "skipped": [],
+ "claims": 22,
+ "flagged": 2,
+ "suppressed": 0,
+ "labels": {
+  "conflicts": 18,
+  "non_conflicts": 13
+ },
+ "precision": 1.0,
+ "recall": 0.111,
+ "f1": 0.2,
+ "tp": 2,
+ "fp": 0,
+ "fn": 16,
+ "labelled_statements_with_a_claim": "7/36",
+ "non_conflicts_flagged": "0/13",
+ "recall_by_type": {
+  "reference": "1/2",
+  "scope_overlap": "0/2",
+  "value": "1/14"
+ },
+ "hits": [
+  {
+   "label": "c10",
+   "type": "reference",
+   "conflict": "cf-c1310e32b7d8",
+   "detected_type": "reference"
+  },
+  {
+   "label": "c12",
+   "type": "value",
+   "conflict": "cf-e5bd0965048b",
+   "detected_type": "value"
+  }
+ ],
+ "misses": [
+  {
+   "label": "c01",
+   "type": "value",
+   "a": {
+    "doc": "travel-expense-policy",
+    "quote": "Meals while travelling in the United States are reimbursed at up to $75 per day."
+   },
+   "b": {
+    "doc": "employee-handbook",
+    "quote": "meals in the US are covered up to $60 a day"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c02",
+   "type": "value",
+   "a": {
+    "doc": "travel-faq",
+    "quote": "Up to seventy-five dollars a day on US trips."
+   },
+   "b": {
+    "doc": "employee-handbook",
+    "quote": "meals in the US are covered up to $60 a day"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c03",
+   "type": "value",
+   "a": {
+    "doc": "travel-expense-policy",
+    "quote": "Submit every expense report within 30 days of the trip ending."
+   },
+   "b": {
+    "doc": "employee-handbook",
+    "quote": "Submit your expenses within 45 days of returning."
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c04",
+   "type": "value",
+   "a": {
+    "doc": "travel-faq",
+    "quote": "Please file within 30 days."
+   },
+   "b": {
+    "doc": "employee-handbook",
+    "quote": "Submit your expenses within 45 days of returning."
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c05",
+   "type": "value",
+   "a": {
+    "doc": "travel-expense-policy",
+    "quote": "claim 67 cents per mile"
+   },
+   "b": {
+    "doc": "travel-faq",
+    "quote": "The rate is 58 cents per mile"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c06",
+   "type": "scope_overlap",
+   "a": {
+    "doc": "it-security-standard",
+    "quote": "Laptops are replaced on a 36-month cycle for engineering"
+   },
+   "b": {
+    "doc": "onboarding-guide",
+    "quote": "Laptops are refreshed every four years for all staff."
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c07",
+   "type": "scope_overlap",
+   "a": {
+    "doc": "employee-handbook",
+    "quote": "Engineers get a new laptop every 3 years"
+   },
+   "b": {
+    "doc": "onboarding-guide",
+    "quote": "Laptops are refreshed every four years for all staff."
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c08",
+   "type": "value",
+   "a": {
+    "doc": "it-security-standard",
+    "quote": "We no longer force periodic password changes"
+   },
+   "b": {
+    "doc": "onboarding-guide",
+    "quote": "Your password expires every 60 days"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c09",
+   "type": "value",
+   "a": {
+    "doc": "it-security-standard",
+    "quote": "Passwords must be at least 14 characters long."
+   },
+   "b": {
+    "doc": "onboarding-guide",
+    "quote": "It must be at least 12 characters."
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c11",
+   "type": "reference",
+   "a": {
+    "doc": "payments-incident-runbook",
+    "quote": "inspect the queue depth on `ledger-v1` and restart its consumers"
+   },
+   "b": {
+    "doc": "network-architecture",
+    "quote": "The old `ledger-v1` service was shut down on 2025-06-30"
+   },
+   "extracted_a": [
+    "ledger-v1 = ledger-v1"
+   ],
+   "extracted_b": [
+    "ledger-v1 = ledger-v1",
+    "ledger-core = ledger-core"
+   ],
+   "note": ""
+  },
+  {
+   "label": "c13",
+   "type": "value",
+   "a": {
+    "doc": "payments-incident-runbook",
+    "quote": "must acknowledge the page within 15 minutes"
+   },
+   "b": {
+    "doc": "oncall-policy",
+    "quote": "Primary on-call engineers acknowledge pages within 5 minutes"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c14",
+   "type": "value",
+   "a": {
+    "doc": "pricing-2026",
+    "quote": "| Pro | $49 per seat per month | Unlimited seats |"
+   },
+   "b": {
+    "doc": "sales-playbook",
+    "quote": "Pro costs $45 per seat each month"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c15",
+   "type": "value",
+   "a": {
+    "doc": "pricing-2026",
+    "quote": "| Enterprise | Custom | Minimum 50 seats |"
+   },
+   "b": {
+    "doc": "sales-playbook",
+    "quote": "Enterprise starts at 25 seats"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c16",
+   "type": "value",
+   "a": {
+    "doc": "data-retention-policy",
+    "quote": "We keep customer application logs for 90 days, then delete them."
+   },
+   "b": {
+    "doc": "support-handbook",
+    "quote": "Customer application logs are available for six months"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c17",
+   "type": "value",
+   "a": {
+    "doc": "enterprise-sla",
+    "quote": "the first response to a support request will arrive within 30 minutes"
+   },
+   "b": {
+    "doc": "support-handbook",
+    "quote": "Enterprise customers within 1 hour"
+   },
+   "extracted_a": [],
+   "extracted_b": [],
+   "note": ""
+  },
+  {
+   "label": "c18",
+   "type": "value",
+   "a": {
+    "doc": "employee-handbook",
+    "quote": "receives a home office stipend of $300 per year"
+   },
+   "b": {
+    "doc": "remote-work-policy",
+    "quote": "receive a home office stipend of $500 per year"
+   },
+   "extracted_a": [],
+   "extracted_b": [
+    "home office stipend = $500 per year"
+   ],
+   "note": ""
+  }
+ ],
+ "false_positives": [],
+ "commit": "76640ca"
+}
