@@ -155,7 +155,7 @@ def evaluate_folder(folder: str | Path, extractor=None) -> dict:
     covered = sum(1 for doc, rng in quotes if _claims_at(eng, doc, rng))
     neg_flagged = sum(1 for f in false_pos if f["labelled_non_conflict"])
     return {
-        "folder": str(folder), "documents": len(events) - len(failed), "failed_documents": failed, "skipped": skipped,
+        "folder": folder.as_posix(), "documents": len(events) - len(failed), "failed_documents": failed, "skipped": skipped,
         "claims": sum(1 for c in eng.claims.values() if c.active), "flagged": len(flagged), "suppressed": len(suppressed),
         "labels": {"conflicts": len(labels), "non_conflicts": len(negatives)},
         "precision": round(p, 3), "recall": round(r, 3), "f1": round(2 * p * r / (p + r), 3) if p + r else 0.0,
